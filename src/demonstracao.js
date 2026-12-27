@@ -1,0 +1,17 @@
+// Demonstração da evolução: /jogo/?evolucao=coragem (ou qualquer um dos dez). Repete sem parar e não toca no jogo salvo.
+// Até qual forma ir: &para=filhote, super, suprema ou ultra (ou os botões, quando o Vinkou já tem os modelos). Mostra a linha inteira até ela.
+import { SENTIMENTOS } from './regras/mundo.js';
+import { simbolo } from './interface.js';
+import { estadoSom } from './som.js';
+import { nomeForma } from './evolucao.js';
+const espera = ms => new Promise(r => setTimeout(r, ms));
+export async function demonstrar(qual, busca, { palco, ui, L, ligarSom }) {
+  const ids = SENTIMENTOS.map(s => s.id), altas = L.FORMAS.slice(1), rotulo = { filhote: 'Filhote', super: 'Super', suprema: 'Suprema', ultra: 'Ultra' }; let para = altas.includes(busca.get('para')) ? busca.get('para') : 'filhote', i = Math.max(0, ids.indexOf(qual));
+  document.body.classList.add('demo'); ui.camada('#abre', false); document.body.insertAdjacentHTML('beforeend', `<div id="demo"><button class="leve" data-v="-1">◀</button>${ids.map((id, n) => `<button class="s" data-i="${n}" title="${SENTIMENTOS[n].nome}">${simbolo(id)}</button>`).join('')}<button class="leve" data-v="1">▶</button>${altas.map(f => `<button class="leve f" data-f="${f}">${rotulo[f]}</button>`).join('')}<button data-r="1">Recomeçar</button><span></span></div>`);
+  const e = document.querySelector('#demo'), aviso = e.querySelector('span'); let some; const mostra = () => { e.classList.remove('some'); clearTimeout(some); some = setTimeout(() => e.classList.add('some'), 3500); };
+  const vai = n => { i = (n + ids.length) % ids.length; if (palco.ativo && !palco.saindo) { palco.t = Math.max(palco.t, .3); palco.pular(); } mostra(); }; e.querySelectorAll('button').forEach(b => { b.tabIndex = -1; b.onclick = () => { ligarSom(); if (b.dataset.f) para = b.dataset.f; vai(b.dataset.r || b.dataset.f ? i : b.dataset.v ? i + +b.dataset.v : +b.dataset.i); }; });
+  addEventListener('keydown', k => { if (k.repeat) return; const c = k.code; if (c === 'ArrowRight' || c === 'KeyD') vai(i + 1); else if (c === 'ArrowLeft' || c === 'KeyA') vai(i - 1); else if (c === 'KeyR') vai(i); }); addEventListener('mousemove', mostra); addEventListener('pointerdown', () => setTimeout(mostra, 50));
+  // controle: direcional para trocar (o ✕ já recomeça, porque pula a cena)
+  let antes = 0; setInterval(() => { const p = [...(navigator.getGamepads?.() || [])].find(p => p?.connected), d = p ? (p.buttons[15]?.pressed || p.axes[0] > .6 ? 1 : 0) - (p.buttons[14]?.pressed || p.axes[0] < -.6 ? 1 : 0) : 0; if (d && d !== antes) vai(i + d); antes = d; const t = estadoSom() === 'running' ? '' : 'Clique para ligar o som'; if (aviso.textContent !== t) aviso.textContent = t; }, 60); mostra();
+  for (;;) { const id = ids[i], tem = altas.filter(f => palco.existe(id, f)), ate = tem.includes(para) ? para : tem.at(-1), linha = L.FORMAS.slice(0, L.FORMAS.indexOf(ate) + 1); e.classList.toggle('tem', tem.length > 1); e.querySelectorAll('.f').forEach(b => { b.style.display = tem.includes(b.dataset.f) ? '' : 'none'; b.classList.toggle('on', b.dataset.f === ate); }); e.querySelectorAll('.s').forEach((b, n) => b.classList.toggle('on', n === i)); ui.preto(true); await palco.tocar({ especie: id, linha, nomes: linha.map(f => nomeForma(L, id, f)), velho: nomeForma(L, id, linha.at(-2)), novo: nomeForma(L, id, ate), aoVivo: () => ui.preto(false) }); await espera(250); }
+}
