@@ -27,13 +27,15 @@ function criarLutador(d, lado, semente) {
 
 /** centro: ponto do começo no mundo; obstaculos opcionais [{x,z,r}]; rumo: direção do jogador para o rival.
  *  mundo (opcional): o chão de verdade, entregue por quem chama. Sem ele o chão é plano e sem fim.
+ *  espelho: a mesma luta vista do outro lado (duelo pela internet): a é quem seria o lado 1. Tudo acontece igual, só trocado.
  *    passo(l, x0, z0): corrige l.x e l.z depois de cada passo dado a partir de x0, z0;  livre(l, x, z): dá para pisar ali?
  *    parede(x, z): segura projétil?;  caminho(l, ele): null se o caminho reto serve, ou { x, z, parede } com a direção da volta. */
-export function criarLuta({ semente = 1, centro = { x: 0, z: 0 }, rumo = 0, obstaculos = [], mundo = null, a, b }) {
+export function criarLuta({ semente = 1, centro = { x: 0, z: 0 }, rumo = 0, obstaculos = [], mundo = null, espelho = false, a, b }) {
   const luta = { v: 2, modo: 'treinador', r: semente | 0, passo: 0, tempo: 0, centro: { x: centro.x, z: centro.z }, obstaculos: obstaculos.map(o => ({ x: o.x, z: o.z, r: o.r })), lutadores: [], projeteis: [], proximo: 1, eventos: [], fim: null };
-  luta.lutadores = [criarLutador(a, 0, (semente ^ 0x51ED27) | 0), criarLutador(b, 1, (semente ^ 0x2C9A3B) | 0)];
+  const m = [(semente ^ 0x51ED27) | 0, (semente ^ 0x2C9A3B) | 0]; if (espelho) { luta.espelho = true; m.reverse(); }
+  luta.lutadores = [criarLutador(a, 0, m[0]), criarLutador(b, 1, m[1])];
   const s = Math.sin(rumo), c = Math.cos(rumo);
-  luta.lutadores.forEach((l, i) => { const k = i ? 1 : -1, q = 2.8; l.x = centro.x + s * q * k; l.z = centro.z + c * q * k; l.rumo = i ? rumo + Math.PI : rumo; });
+  luta.lutadores.forEach((l, n) => { const i = espelho ? 1 - n : n, k = i ? 1 : -1, q = 2.8; l.x = centro.x + s * q * k; l.z = centro.z + c * q * k; l.rumo = i ? rumo + Math.PI : rumo; });
   return ligarMundo(luta, mundo);
 }
 /** O mundo não vai para o JSON: depois de carregar uma luta guardada, ligar de novo. */
@@ -248,7 +250,7 @@ export function avancar(luta, ordens = []) {
   }
   const antes = luta.lutadores.map(l => [l.x, l.z]);
   // Alterna quem age primeiro, para nenhum lado levar vantagem.
-  for (const l of luta.passo % 2 ? [p, q] : [q, p]) agir(luta, l, luta.lutadores[1 - l.lado], or[l.lado]);
+  for (const l of !!(luta.passo % 2) !== !!luta.espelho ? [p, q] : [q, p]) agir(luta, l, luta.lutadores[1 - l.lado], or[l.lado]);
 
   const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1e-6, m = p.raio + q.raio;
   if (d < m && p.estado !== 'desvio' && q.estado !== 'desvio') { const s = Math.min((m - d) / 2, .1); p.x -= dx / d * s; p.z -= dz / d * s; q.x += dx / d * s; q.z += dz / d * s; }
@@ -266,9 +268,9 @@ export function avancar(luta, ordens = []) {
   luta.projeteis = luta.projeteis.filter(t => t.resta > 0);
 
   if (p.vida <= 0 || q.vida <= 0) {
-    const v = p.vida <= 0 && q.vida <= 0 ? (sortear(luta) < .5 ? 0 : 1) : p.vida <= 0 ? 1 : 0, c = luta.lutadores[1 - v];
+    const v = p.vida <= 0 && q.vida <= 0 ? (sortear(luta) < .5 !== !!luta.espelho ? 0 : 1) : p.vida <= 0 ? 1 : 0, c = luta.lutadores[1 - v];
     c.estado = 'caido'; c.golpe = null; emitir(luta, 'caiu', c); terminar(luta, v, 'vida');
-  } else if (luta.tempo >= TEMPO_LIMITE) terminar(luta, p.vida / p.vidaMax > q.vida / q.vidaMax ? 0 : 1, 'tempo');   // só fugir não vence
+  } else if (luta.tempo >= TEMPO_LIMITE) terminar(luta, luta.espelho ? q.vida / q.vidaMax > p.vida / p.vidaMax ? 1 : 0 : p.vida / p.vidaMax > q.vida / q.vidaMax ? 0 : 1, 'tempo');   // só fugir não vence
   return luta;
 }
 

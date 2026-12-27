@@ -24,7 +24,7 @@ export function buscarModelo(id, forma = 'bolinha') {
 const V = (pele, pes, asa, cauda, jeito, tremor = .012) => ({ pele, pes, asa, cauda, jeito, tremor });
 export const CORPO = {
   coragem: V(0xd83a2c, .17, .5, 1, 'valente', .02), verdade: V(0x4aa8e8, 0, .5, 0, 'calmo', .02), amizade: V(0xc98d4e, .16, .8, 1.4, 'carinhoso'),
-  forca: V(0x9a7a5c, .17, .15, 0, 'pesado', .003), alegria: V(0xf3c63a, .16, .7, 0, 'bagunceiro', .02), liberdade: V(0xf2efe6, .15, 1.5, 1.2, 'solto'),
+  forca: V(0x5f5567, .17, .15, 0, 'pesado', .003), alegria: V(0xf7ece2, .16, .7, 0, 'bagunceiro', .02), liberdade: V(0xf2efe6, .15, 1.5, 1.2, 'solto'),
   paz: V(0xc9c4e6, .13, .4, .4, 'sereno', .012), sabedoria: V(0xdfe6f2, .09, .5, .4, 'pensativo', .004), esperanca: V(0xf5c7a6, .09, 1.3, 0, 'leve'), sonho: V(0xb79be6, 0, .4, 0, 'sonolento', .022),
 };
 const CAB = `uniform float uAlt,uAnda,uPasso,uAsa,uAsaF,uCauda,uPes,uBraco,uTr; uniform vec2 uDobra;\n`;
@@ -43,7 +43,7 @@ const DEFORMA = `
   { float a=-sin(uPasso)*uAnda*.14*filhote*smoothstep(.25,.6,h), c=cos(a), n=sin(a); transformed.xz=mat2(c,-n,n,c)*transformed.xz; }
   transformed.xz+=uDobra*h*h*uAlt; transformed.x+=sin(uT*5.+h*7.)*uTr*h*h*h*uAlt; }`;
 const OLHO = `
-float tampa=0.; { vec2 e=vec2(fract(vMapUv.x*2.),vMapUv.y*2.); if(vMapUv.y<.5 && uTemOlho>.5){ float dentro=vMapUv.x<.5?e.x:1.-e.x;
+float tampa=0.; { vec2 e=vec2(fract(vMapUv.x*2.),vMapUv.y*2.); if(vMapUv.y<.5 && uTemOlho>.5 && (vMapUv.x<.5 || uTemOlho>.9)){ float dentro=vMapUv.x<.5?e.x:1.-e.x;
   float cima=mix(.10,.95,uOlho)+uRaiva*(.42*dentro-.03)+uTriste*(.30*(1.-dentro)); float baixo=1.02-uFeliz*(.52-.9*(e.x-.5)*(e.x-.5)*2.);
   tampa=max(step(e.y,cima),step(baixo,e.y)); float borda=max(smoothstep(.055,.02,abs(e.y-cima))*step(.16,cima),smoothstep(.055,.02,abs(e.y-baixo))*step(.05,uFeliz));
   vec3 lid=mix(uPele*(.86+.14*e.y),vec3(.13,.06,.09),borda);
@@ -93,7 +93,7 @@ export class Vinkou {
       const agua = []; m.traverse(o => { if (o.isMesh && o.material.transparent) agua.push(o); });
       for (const o of agua) { const n = /manto/.test(o.material.name) ? 4 : 2, f = o.clone(); f.material = vestir(o.material, u, false, !!this.palco); f.material.colorWrite = false; f.castShadow = f.receiveShadow = false; f.renderOrder = n; o.renderOrder = n + 1; o.parent.add(f); }
     }
-    u.uAlt.value = forma === 'bolinha' ? .3 : .6; u.uPes.value = forma === 'bolinha' ? 0.001 : c.pes; u.uPele.value.set(c.pele); u.uLuz.value.set(s.luz); u.uTemOlho.value = id === 'paz' && forma === 'bolinha' ? 0 : 1; u.uCauda.value = c.cauda * .5; u.uTr.value = c.tremor;
+    u.uAlt.value = forma === 'bolinha' ? .3 : .6; u.uPes.value = forma === 'bolinha' ? 0.001 : c.pes; u.uPele.value.set(c.pele); u.uLuz.value.set(s.luz); u.uTemOlho.value = forma !== 'bolinha' ? 1 : id === 'paz' ? 0 : id === 'alegria' ? .75 : 1; /* .75: só um olho aberto; a boca fica no lugar do outro */ u.uCauda.value = c.cauda * .5; u.uTr.value = c.tremor;
     this.eixo.clear(); this.eixo.add(m); if (surge) this.cresce = .15;
   }
   tocar() { this.vam -= 3.6; }

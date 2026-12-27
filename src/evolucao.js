@@ -19,7 +19,7 @@ export const T = { acende: 2, golpes: [3, 4, 5], solta: .34, vira: 6.65, closes:
 const PARA = 2.03, ELO = 3, TRILHO = [[0, 4.1], [.66, 4.66], [1, 5], [1.6, 6.65], [1.98, 9.98], [2, 10], [3, 10.98]], trilho = s => { for (let i = 1; i < TRILHO.length; i++) if (s <= TRILHO[i][0]) return M.lerp(TRILHO[i - 1][1], TRILHO[i][1], (s - TRILHO[i - 1][0]) / (TRILHO[i][0] - TRILHO[i - 1][0])); return 10.98; };
 const TITULO = { super: 'Super', suprema: 'Suprema', ultra: 'Ultra' };
 // nomes provisórios das formas altas, ainda sem aprovação do dono
-const ALTAS = { coragem: { super: 'Bravorn', suprema: 'Bravantar', ultra: 'Bravalion' }, verdade: { super: 'Cristalume', suprema: 'Cristalmar', ultra: 'Cristavéris' } };
+const ALTAS = { coragem: { super: 'Bravorn', suprema: 'Bravantar', ultra: 'Bravalion' }, verdade: { super: 'Cristalume', suprema: 'Cristalmar', ultra: 'Cristavéris' }, amizade: { super: 'Folhardo', suprema: 'Folhaguar', ultra: 'Folhabrigo' }, forca: { super: 'Pedragor', suprema: 'Pedraserra', ultra: 'Pedramonte' }, alegria: { super: 'Rizaraio', suprema: 'Rizatrom', ultra: 'Rizafesta' } };
 /** Nome da forma. Enquanto as formas altas não têm nome próprio, usa o nome do Vinkou e a forma. */
 export const nomeForma = (L, id, forma) => ALTAS[id]?.[forma] ?? (TITULO[forma] ? `${L.nomeDe(id, 'filhote')} ${TITULO[forma]}` : L.nomeDe(id, forma));
 /** Valor entre pontos [t, v], com passagem suave. */
