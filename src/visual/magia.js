@@ -2,14 +2,15 @@
 import * as THREE from 'three';
 import { SENTIMENTOS } from '../regras/mundo.js';
 import { altura } from '../regras/terreno.js';
-import { ARTE } from '../onde.js';
+import { CHEFES } from '../luta/chefes.js';
+import { COLUNAS, colunaDe, folhaDeSimbolos } from './simbolos.js';
 import { U, GLSL, tela, pintura, RAMPA_FOLHA } from './materiais.js';
 
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), K = new THREE.Color();
 export const F = { bola: 0, faisca: 1, estrela: 2, chama: 3, gota: 4, folha: 5, pedra: 6, raio: 7, pena: 8, neve: 9, roda: 10, lua: 11, anel: 12, fumaca: 13, risco: 14, espiral: 15 };
 /** Cores e enfeite de cada sentimento. */
 export const MAGIA = Object.fromEntries(SENTIMENTOS.map((s, i) => [s.id, { i, cor: s.cor, luz: s.luz, det: [F.chama, F.gota, F.folha, F.pedra, F.raio, F.pena, F.neve, F.roda, F.faisca, F.lua][i], brilha: [1, .35, .15, 0, .9, .2, .5, .1, 1, .5][i] }]));
-MAGIA.vazio = { i: -1, cor: 0x4a4458, luz: 0xc9b8ff, det: F.pedra, brilha: .2 }; MAGIA.sabedoria.cor2 = 0xf0b93a; MAGIA.paz.cor = 0x8fd0f5; MAGIA.esperanca.cor = 0xffc94a; MAGIA.esperanca.luz = 0xfff2b8;
+MAGIA.vazio = { i: -1, cor: 0x4a4458, luz: 0xc9b8ff, det: F.pedra, brilha: .2 }; for (const [id, c] of Object.entries(CHEFES)) MAGIA[id] = { i: colunaDe(id), cor: c.cores.cor, luz: c.cores.luz, det: F.fumaca, brilha: .35 }; MAGIA.sabedoria.cor2 = 0xf0b93a; MAGIA.paz.cor = 0x8fd0f5; MAGIA.esperanca.cor = 0xffc94a; MAGIA.esperanca.luz = 0xfff2b8;
 
 function atlas() {
   return tela(1024, 1024, c => {
@@ -73,7 +74,7 @@ const cristal = () => geo('cristal', () => new THREE.CylinderGeometry(0, .5, 1, 
 const MARCA = GLSL + `uniform sampler2D simb; uniform vec3 cor; uniform float modo,k,op,ind; varying vec2 u; void main(){ float r=length(u), a=atan(u.y,u.x), v=0.; vec3 c=cor;
   if(modo<.5){ v=smoothstep(.93,.965,r)*smoothstep(1.,.975,r)+smoothstep(.80,.97,r)*.28*step(r,.97)+.45*smoothstep(.86,.87,r)*smoothstep(.90,.89,r)*step(.35,fract(a*4.7746+uTempo*.25)); v*=k; }
   else if(modo<1.5){ v=smoothstep(.90,.95,r)*smoothstep(1.,.97,r)+(.16+.34*step(r,k))*step(r,.95)+.5*smoothstep(k-.1,k,r)*step(r,k); v*=.75+.25*sin(uTempo*22.); }
-  else { float g=uTempo*.9; mat2 M=mat2(cos(g),-sin(g),sin(g),cos(g)); vec2 q=M*u; float s=texture2D(simb,vec2((ind+clamp(q.x*.72+.5,0.02,.98))/10.,q.y*.72+.5)).a*step(max(abs(q.x),abs(q.y)),.68); float g2=a-uTempo*1.7; v=s*.95+smoothstep(.72,.745,r)*smoothstep(.79,.765,r)+smoothstep(.9,.93,r)*smoothstep(1.,.97,r)*step(.18,fract(g2*3.8197))+.18*smoothstep(1.,.2,r); v*=smoothstep(k,k-.12,r)*step(.01,k); }
+  else { float g=uTempo*.9; mat2 M=mat2(cos(g),-sin(g),sin(g),cos(g)); vec2 q=M*u; float s=texture2D(simb,vec2((ind+clamp(q.x*.72+.5,0.02,.98))/${COLUNAS}.,q.y*.72+.5)).a*step(max(abs(q.x),abs(q.y)),.68); float g2=a-uTempo*1.7; v=s*.95+smoothstep(.72,.745,r)*smoothstep(.79,.765,r)+smoothstep(.9,.93,r)*smoothstep(1.,.97,r)*step(.18,fract(g2*3.8197))+.18*smoothstep(1.,.2,r); v*=smoothstep(k,k-.12,r)*step(.01,k); }
   gl_FragColor=vec4(c*1.7,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb,v*op); }`;
 /** Desenho de luz deitado no chão, acompanhando o relevo. modo 0 roda da luta, 1 aviso de golpe, 2 símbolo do sentimento. */
 export class Marca {
@@ -98,7 +99,7 @@ export class BolaDeAr {
 
 export class Magia {
   constructor(cena, S) {
-    this.cena = cena; this.S = S; this.p = new Particulas(1600); cena.add(this.p.m); this.pecas = []; this.simbolos = new THREE.TextureLoader().load(ARTE + 'simbolos.png'); this.simbolos.colorSpace = THREE.SRGBColorSpace;
+    this.cena = cena; this.S = S; this.p = new Particulas(1600); cena.add(this.p.m); this.pecas = []; this.simbolos = folhaDeSimbolos;
     this.halo = tela(128, 128, c => { const g = c.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
     this.raios = tela(256, 256, c => { c.translate(128, 128); for (let i = 0; i < 18; i++) { const a = i * TAU / 18 + (i % 3) * .08, w = .05 + (i % 4) * .025, g = c.createRadialGradient(0, 0, 6, 0, 0, 126); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 128, a - w, a + w); c.fill(); } });
   }
@@ -112,7 +113,8 @@ export class Magia {
   /** Pancada de cabeçada ou golpe: clarão, riscos, estrelas, faíscas e pó. */
   impacto(x, y, z, sent, f = 1, ang) {
     const q = MAGIA[sent] || MAGIA.vazio; this.clarao(x, y, z, 0xffffff, .9 * f, .16); this.clarao(x, y, z, q.luz, 1.7 * f, .3);
-    const s = this.sprite(this.raios, q.luz); s.position.set(x, y, z); s.material.rotation = Math.random() * 6; this.peca(s, .22, k => { s.scale.setScalar(f * (.7 + estouro(k) * 1.5)); s.material.opacity = 1 - k * k; });
+    const s = this.sprite(this.raios, q.luz); s.position.set(x, y, z); s.material.depthTest = false; s.material.rotation = Math.random() * 6; // sem depthTest: o chão cortava os riscos em linha reta
+    this.peca(s, .22, k => { s.scale.setScalar(f * (.7 + estouro(k) * 1.5)); s.material.opacity = 1 - k * k; });
     for (let i = 0, n = 9 + f * 5 | 0; i < n; i++) { const a = Math.random() * TAU, v = rnd(2.4, 5) * f; this.p.solta({ x, y, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, sobe: rnd(-1, 3.4) * f, tam: .13 * f, vida: .32, cor: [q.luz, q.cor, 0xffffff], frame: F.faisca, freia: 5, gira: 9 }); }
     this.p.solta({ x, y, z, n: 6 + f * 6 | 0, vel: 2.6 * f, sobe: 2.3 * f, tam: .13 * f, vida: .7, peso: 7, cor: [q.cor, q.luz], frame: q.det, adit: q.brilha, gira: 9, freia: 1 }); this.p.solta({ x, y, z, n: 2 + f * 2 | 0, vel: 2 * f, sobe: 2.4, tam: .17, fim: .6, vida: .75, peso: 6, cor: [0xffe15a, 0xfff6c0], frame: F.estrela, adit: .25, gira: 7 });
     const h = altura(x, z); if (y - h < 1) this.poeira(x, h, z, 6, f * .9); if (f > 1.3) this.onda(x, h, z, q.luz, 1.5 * f, .4);
@@ -159,8 +161,8 @@ export class Magia {
       const g = grupo(1.5, k => { const s = volta(vai(0, .22, k)) * (1 - vai(.82, 1, k)); d.scale.setScalar(1.25 * s + .001); d.position.y = 1.25; lua.scale.setScalar(.95 * s + .001); lua.position.y = 1.25; lua.rotation.z = Math.sin(k * 6) * .25; }), d = malha(g, geo('porta', () => new THREE.CircleGeometry(1, 48)), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec2 u; void main(){ u=position.xy; vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.); float s=length(modelMatrix[0].xyz); c.xy+=position.xy*s; gl_Position=projectionMatrix*c; }', fragmentShader: GLSL + 'varying vec2 u; void main(){ float r=length(u),a=atan(u.y,u.x); float s=rd(vec2(a*1.9099+r*7.-uTempo*3.,r*5.+uTempo*2.)); vec3 c=mix(vec3(.10,.03,.24),vec3(.52,.26,.95),s*smoothstep(0.,.9,r)); c+=vec3(.9,.7,1.)*smoothstep(.86,.95,r); c+=vec3(1.)*step(.985,rd(u*34.+uTempo*.5))*.8; gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\ngl_FragColor.a=smoothstep(1.,.96,r)*.94; }' })), lua = malha(g, geo('lua', () => { const s = new THREE.Shape(); s.absarc(0, 0, .5, .55, TAU - .55); s.absarc(.24, 0, .36, TAU - .8, .8, true); return new THREE.ShapeGeometry(s, 24); }), luzMat(0xfff0b0, 1)); d.renderOrder = 6; lua.renderOrder = 7; lua.onBeforeRender = (R, S, cam) => { lua.quaternion.copy(cam.quaternion); };
       P.solta({ x, y: y + 1.2, z, n: 60, esp: 1.9 * f, espY: 1, tam: .16, fim: .4, vida: 1, espera: .8, cor: [0xb78cff, 0xffffff, 0xfff0b0], frame: F.estrela, adit: .6, gira: 4, puxa: { x, y: y + 1.2, z } }); P.solta({ x, y: y + .2, z, n: 34, esp: 1.2 * f, vel: .8, sobe: .7, tam: .85, fim: 1.8, vida: 1.3, espera: .3, cor: [0x5a3aa0, 0x7a52c7, 0x3a2470], frame: F.fumaca, adit: 0, alfa: .55, gira: 1 });
     } else { // vazio
-      const mt = solido(0x57506a), g = grupo(1.1, k => { const s = 1 - vai(.75, 1, k); g.children.forEach((m, i) => { const q = estouro(vai((i % 4) * .03, .25 + (i % 4) * .03, k)); m.scale.set(.3 * s, (1 + i % 3 * .3) * q * s + .001, .3 * s); }); }); for (let i = 0; i < 12; i++) { const a = i * TAU / 12, r = i % 2 ? 1.6 : .9, m = malha(g, cristal(), mt, [Math.cos(a) * r, -.05, Math.sin(a) * r]); m.rotation.set(Math.sin(a) * .5, a, -Math.cos(a) * .5); m.castShadow = true; }
-      P.solta({ x, y: y + .2, z, n: 50, esp: 1.3 * f, vel: 2, sobe: 1.6, tam: .7, fim: 1.8, vida: 1.1, cor: [0x3c3648, 0x6b6480, 0x9a92ad], frame: F.fumaca, adit: 0, alfa: .7, gira: 1 }); P.solta({ x, y: y + .4, z, n: 24, vel: 3, sobe: 3, peso: 4, tam: .13, vida: .9, cor: 0xc9b8ff, frame: F.faisca });
+      const mt = solido(CHEFES[sent] ? q.cor : 0x57506a), g = grupo(1.1, k => { const s = 1 - vai(.75, 1, k); g.children.forEach((m, i) => { const q = estouro(vai((i % 4) * .03, .25 + (i % 4) * .03, k)); m.scale.set(.3 * s, (1 + i % 3 * .3) * q * s + .001, .3 * s); }); }); for (let i = 0; i < 12; i++) { const a = i * TAU / 12, r = i % 2 ? 1.6 : .9, m = malha(g, cristal(), mt, [Math.cos(a) * r, -.05, Math.sin(a) * r]); m.rotation.set(Math.sin(a) * .5, a, -Math.cos(a) * .5); m.castShadow = true; }
+      P.solta({ x, y: y + .2, z, n: 50, esp: 1.3 * f, vel: 2, sobe: 1.6, tam: .7, fim: 1.8, vida: 1.1, cor: CHEFES[sent] ? [CHEFES[sent].cores.escura, q.cor, CHEFES[sent].cores.fumaca] : [0x3c3648, 0x6b6480, 0x9a92ad], frame: F.fumaca, adit: 0, alfa: .7, gira: 1 }); P.solta({ x, y: y + .4, z, n: 24, vel: 3, sobe: 3, peso: 4, tam: .13, vida: .9, cor: CHEFES[sent] ? q.luz : 0xc9b8ff, frame: F.faisca });
     }
   }
   atualizar(dt) {

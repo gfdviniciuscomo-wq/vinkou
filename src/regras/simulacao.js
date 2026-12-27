@@ -6,6 +6,8 @@ import { chao, mover, RAMPA_MAXIMA } from './colisao.js';
 export const DT = 1 / 60;
 export const ANDAR = 2.5, CORRER = 4.9, GRAVIDADE = 16, PULO = 5.7;
 const RAIO = .27, ALTO = 1.3, RAIO_BOLA = .16;
+/** Distância, em metros, entre o jogador e o Vinkou andando ao lado. */
+const AO_LADO = .68;
 export const acaoVazia = () => ({ seq: 0, mx: 0, mz: 0, correr: false, pular: false, companheiro: null, ataque: 0, interagir: false });
 
 export class Simulacao {
@@ -103,14 +105,17 @@ export class Simulacao {
     // corta caminho para a pegada mais nova que esteja perto
     for (let i = t.length - 1; i > 0; i--) if (Math.hypot(t[i].x - b.x, t[i].z - b.z) < .9 && Math.abs(t[i].y - b.y) < .5) { t.splice(0, i); break; }
 
-    let alvo = dd > 1.35 ? d : null;
-    if (alvo && dd > 1.7 && t.length) { // mira a pegada mais adiante que cabe num pulo
+    // anda ao lado do dono, do lado em que já está; longe, com degrau ou apertado, volta a seguir as pegadas
+    const vdx = d.vxr || 0, vdz = d.vzr || 0, vd = Math.hypot(vdx, vdz), sx = Math.cos(d.rumo), sz = -Math.sin(d.rumo), de = (b.x - d.x) * sx + (b.z - d.z) * sz; if (Math.abs(de) > .25 || !b.lado) b.lado = de < 0 ? -1 : 1; let gira = d.rumo - (b.rumoDono ?? d.rumo); gira = Math.atan2(Math.sin(gira), Math.cos(gira)) / DT; b.rumoDono = d.rumo; b.gira = (b.gira || 0) + (Math.max(-2.5, Math.min(2.5, gira)) - (b.gira || 0)) * .15;
+    const px = d.x + sx * b.lado * AO_LADO - Math.sin(d.rumo) * .1, pz = d.z + sz * b.lado * AO_LADO - Math.cos(d.rumo) * .1, py = chao(px, pz, d.y), junto = dd < 2.6 && d.noChao && Math.abs(py - d.y) < .3 && Math.abs(b.y - d.y) < .5;
+    let alvo = junto ? (vd > .3 || dd > 1.05 || dd < .42 ? { x: px, y: py, z: pz } : null) : dd > 1.05 ? d : null;
+    if (alvo && !junto && dd > 1.7 && t.length) { // mira a pegada mais adiante que cabe num pulo
       alvo = t[0]; if (b.preso < 2) for (const q of t) { if (Math.hypot(q.x - b.x, q.z - b.z) > 3.3) break; alvo = q; }
     }
     const agua = nivelAgua(b.x, b.z), boia = profundidade(b.x, b.z) > .12;
     const piso = Math.max(chao(b.x, b.z, b.y, .1), boia ? agua - .07 : -99);
     if (b.noChao && b.forma && b.forma !== 'bolinha' && alvo && !boia && b.travou < .25 && Math.max(alvo.y, d.noChao ? d.y : -99) - b.y < .3) { // filhote anda com os próprios pés
-      const vx = alvo.x - b.x, vz = alvo.z - b.z, v = Math.hypot(vx, vz) || 1, vel = Math.min(6.4, .9 + Math.max(0, dd - 1.1) * 2.4), x0 = b.x, z0 = b.z; let q = Math.atan2(vx, vz) - b.rumo; q = Math.atan2(Math.sin(q), Math.cos(q)); b.rumo += q * .2;
+      const vx = alvo.x - b.x, vz = alvo.z - b.z, v = Math.hypot(vx, vz) || 1, vel = junto ? Math.min(6.6, vd + v * 3) : Math.min(6.6, vd + .9 + Math.max(0, dd - .9) * 2.4), x0 = b.x, z0 = b.z; let q = Math.atan2(vx, vz) - b.rumo; q = Math.atan2(Math.sin(q), Math.cos(q)); b.rumo += q * .2;
       b.vx += (vx / v * vel - b.vx) * .2; b.vz += (vz / v * vel - b.vz) * .2; mover(b, b.vx * DT, b.vz * DT, RAIO_BOLA, .55); const h = chao(b.x, b.z, b.y, .1); if (h < b.y - .35) { b.noChao = false; b.vy = 0; } else { b.y += (h - b.y) * .5; b.vy = 0; }
       b.travou = Math.hypot(b.x - x0, b.z - z0) < Math.hypot(b.vx, b.vz) * DT * .3 ? b.travou + DT : 0; b.pausa = 0; b.ultima = dd;
     } else if (b.noChao) {
@@ -122,8 +127,9 @@ export class Simulacao {
           b.rumo = Math.atan2(vx, vz);
           const sobe = Math.max(0, Math.max(alvo.y, d.noChao ? d.y : -99) - b.y);
           b.vy = Math.max(2.5 + Math.min(1.1, dd * .12), sobe > .1 && sobe < 1.6 ? Math.sqrt(2 * GRAVIDADE * (sobe + .28)) : 0);
-          const vel = Math.min(8.4, 1.7 + Math.max(0, dd - 1.1) * 2.6, (v + .15) / (2 * b.vy / GRAVIDADE));
-          b.vx = vx / v * vel; b.vz = vz / v * vel;
+          const ar = 2 * b.vy / GRAVIDADE;
+          if (junto) { const q = ar + .05, g = b.gira * q, c = Math.cos(g / 2), n = Math.sin(g / 2), R = d.rumo + g, ix = d.x + Math.cos(R) * b.lado * AO_LADO - Math.sin(R) * .1 + (vdx * c + vdz * n) * q - b.x, iz = d.z - Math.sin(R) * b.lado * AO_LADO - Math.cos(R) * .1 + (vdz * c - vdx * n) * q - b.z, i = Math.hypot(ix, iz) || 1, vel = Math.min(8.4, i / ar); b.vx = ix / i * vel; b.vz = iz / i * vel; if (vd > .3) b.rumo = Math.atan2(ix, iz); } // cai onde o dono vai estar
+          else { const vel = Math.min(8.4, vd + 1.7 + Math.max(0, dd - .9) * 2.6, (v + .15) / ar); b.vx = vx / v * vel; b.vz = vz / v * vel; }
           b.noChao = false; this.eventos.push({ tipo: 'quique', id: b.id });
           b.preso = dd > b.ultima - .02 && dd > 3 ? b.preso + 1 : 0; b.ultima = dd;
         } else { // parada: olha para o dono e dá pulinhos de vez em quando
@@ -136,7 +142,7 @@ export class Simulacao {
       mover(b, b.vx * DT, b.vz * DT, RAIO_BOLA, .32, true);
       b.vy -= GRAVIDADE * DT; b.y += b.vy * DT;
       const p = Math.max(chao(b.x, b.z, b.y, .1), boia ? agua - .07 : -99);
-      if (b.y <= p && b.vy <= 0) { b.y = p; b.vy = 0; b.noChao = true; b.pausa = dd > 3 ? .02 : .07; this.eventos.push({ tipo: 'toque', id: b.id, agua: boia }); }
+      if (b.y <= p && b.vy <= 0) { b.y = p; b.vy = 0; b.noChao = true; b.pausa = dd > 1.6 ? .02 : .05; this.eventos.push({ tipo: 'toque', id: b.id, agua: boia }); }
     }
     // longe demais ou sem avançar: aparece ao lado, com brilho
     if (dd > 16 || b.preso > 7 || !Number.isFinite(b.x + b.y + b.z)) {

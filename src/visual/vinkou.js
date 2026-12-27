@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/loaders/GLTFLoader.js';
 import { SENTIMENTOS } from '../regras/mundo.js';
+import { CHEFES } from '../luta/chefes.js';
 import { baixar, modelo } from '../carga.js';
 import { listar } from '../onde.js';
 
@@ -10,7 +11,7 @@ const loader = new GLTFLoader(), guardados = new Map(), M = THREE.MathUtils;
 export async function listarModelos() { try { return new Set(await listar()); } catch { return new Set(); } }
 export function listarBolinhas(tem) { const r = SENTIMENTOS.filter(s => tem.has(s.id + '_bolinha.glb')).map(s => s.id); return r.length ? r : ['coragem']; }
 function substituto(id) { // bolinha simples enquanto o modelo não existe
-  const s = SENTIMENTOS.find(s => s.id === id) || SENTIMENTOS[0], g = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(.15, 24, 18), new THREE.MeshStandardMaterial({ color: s.cor, roughness: .5 })); m.position.y = .15; g.add(m);
+  const s = corDe(id), g = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(.15, 24, 18), new THREE.MeshStandardMaterial({ color: s.cor, roughness: .5 })); m.position.y = .15; g.add(m);
   for (const k of [-1, 1]) { const o = new THREE.Mesh(new THREE.SphereGeometry(.03, 12, 10), new THREE.MeshStandardMaterial({ color: 0x2a1a24, roughness: .2 })); o.scale.set(.8, 1.2, .5); o.position.set(k * .055, .18, .135); g.add(o); } return g;
 }
 /** Abre o modelo uma vez só. forma: 'bolinha' ou 'filhote' (final do nome do arquivo). */
@@ -27,6 +28,8 @@ export const CORPO = {
   forca: V(0x5f5567, .17, .15, 0, 'pesado', .003), alegria: V(0xf7ece2, .16, .7, 0, 'bagunceiro', .02), liberdade: V(0xf2efe6, .15, 1.5, 1.2, 'solto'),
   paz: V(0xc9c4e6, .13, .4, .4, 'sereno', .012), sabedoria: V(0xdfe6f2, .09, .5, .4, 'pensativo', .004), esperanca: V(0xf5c7a6, .09, 1.3, 0, 'leve'), sonho: V(0xb79be6, 0, .4, 0, 'sonolento', .022),
 };
+for (const [id, c] of Object.entries(CHEFES)) CORPO[id] = V(c.cores.palpebra, c.flutua ? 0 : c.pes ?? .17, .4, 0, c.flutua ? 'calmo' : 'valente', c.flutua ? .02 : .008);
+const corDe = id => CHEFES[id]?.cores || SENTIMENTOS.find(s => s.id === id) || SENTIMENTOS[0];
 const CAB = `uniform float uAlt,uAnda,uPasso,uAsa,uAsaF,uCauda,uPes,uBraco,uTr; uniform vec2 uDobra;\n`;
 const DEFORMA = `
 { float h=clamp(transformed.y/uAlt,0.,1.2), filhote=step(.45,uAlt), lx=abs(transformed.x)/uAlt, s=transformed.x<0.?-1.:1.;
@@ -46,7 +49,7 @@ const OLHO = `
 float tampa=0.; { vec2 e=vec2(fract(vMapUv.x*2.),vMapUv.y*2.); if(vMapUv.y<.5 && uTemOlho>.5 && (vMapUv.x<.5 || uTemOlho>.9)){ float dentro=vMapUv.x<.5?e.x:1.-e.x;
   float cima=mix(.10,.95,uOlho)+uRaiva*(.42*dentro-.03)+uTriste*(.30*(1.-dentro)); float baixo=1.02-uFeliz*(.52-.9*(e.x-.5)*(e.x-.5)*2.);
   tampa=max(step(e.y,cima),step(baixo,e.y)); float borda=max(smoothstep(.055,.02,abs(e.y-cima))*step(.16,cima),smoothstep(.055,.02,abs(e.y-baixo))*step(.05,uFeliz));
-  vec3 lid=mix(uPele*(.86+.14*e.y),vec3(.13,.06,.09),borda);
+  vec3 lid=mix((vMapUv.x<.5?uPeleB:uPele)*(.86+.14*e.y),vec3(.13,.06,.09),borda);
   if(uTonto>.5){ vec2 q=e-.5; float r=length(q), a=atan(q.y,q.x)*(vMapUv.x<.5?1.:-1.); float sp=smoothstep(.25,.45,abs(fract(r*5.2-a/6.2832-uT*1.3)-.5)); diffuseColor.rgb=mix(vec3(1.),vec3(.16,.1,.22),sp); tampa=0.; }
   else diffuseColor.rgb=mix(diffuseColor.rgb,lid,tampa); } }`;
 
@@ -54,6 +57,8 @@ const tempo = { value: 0 };
 export const relogio = dt => { tempo.value += dt; };
 // Só na cena de evolução: o corpo vira uma bola de luz e desabrocha na forma nova. No jogo normal nada disto entra no programa.
 // uRijo = 1 (super, suprema e ultra): corpo, braços, espada e escudo não se deformam; a troca é uma faixa de luz (uCorte) que apaga uma forma e mostra a outra.
+// Tamanho de verdade dos modelos de cada forma, em metros. Nas três grandes o corpo é rígido: arma e escudo não entortam.
+const ALTO = { bolinha: .3, filhote: .6, super: 1, suprema: 1.45, ultra: 1.8 }, RIJO = new Set(['super', 'suprema', 'ultra']);
 const PALCO_V = `uniform float uBolo,uRaioB,uMeio,uRijo; varying vec3 vPL;\n`, PALCO_F = `uniform vec2 uCorte; uniform float uBorda,uRacha; uniform vec3 uCorS; varying vec3 vPL;
 vec3 h33(vec3 p){ return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453); }
 float trinca(vec3 p){ vec3 i=floor(p),f=p-i; float a=9.,b=9.; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){ vec3 o=vec3(x,y,z); float d=length(o+h33(i+o)-f); if(d<a){ b=a; a=d; } else if(d<b) b=d; } return b-a; }\n`;
@@ -63,15 +68,15 @@ const BOLO = `{ vPL=transformed/(uMeio*2.); vec3 ce=vec3(0.,uMeio,0.), d=transfo
   #endif
 }`;
 const LUZ = rosto => `{ vec3 nn=normalize(normal), vv=normalize(vViewPosition); float f=1.-abs(dot(nn,vv)), faixa=.5+.5*sin(vPL.y*26.-uT*11.+vPL.x*4.); float re=.5+.5*sin(vPL.y*17.+sin(vPL.x*13.+uT*4.)*1.8+sin(vPL.z*15.-uT*5.)*1.5-uT*8.); vec3 cheia=mix(uCorS*.55+uLuz*.5,uLuz*1.2+.12,re*re)+uLuz*1.3*pow(f,2.6); vec3 rel=mix(uCorS,uLuz,.42)*(.46+.34*faixa)+uLuz*2.2*pow(f,1.6)+vec3(1.)*pow(f,4.); ${rosto ? 'float l=dot(diffuseColor.rgb,vec3(.3,.59,.11)); rel=mix(uCorS*.12,uLuz*1.9,smoothstep(.12,.8,l));' : ''} vec3 s=mix(cheia,rel,uBorda); if(uRacha>.01){ float k=trinca(vPL*7.5); s+=(uLuz*2.+1.)*smoothstep(.02+uRacha*.17,.0,k)*uRacha; } if(uCorte.y!=0.){ float q=(vPL.y-uCorte.x)*uCorte.y+.012*sin(vPL.x*40.+uT*9.); if(q<0.) discard; s+=(uLuz*1.6+.8)*smoothstep(.09,0.,q); } gl_FragColor.rgb=mix(gl_FragColor.rgb,s,uSil); gl_FragColor.a=mix(gl_FragColor.a,1.,uSil); }\n#include <tonemapping_fragment>`;
-function vestir(mat, u, rosto, palco) {
+function vestir(mat, u, rosto, palco, rijo = false) {
   const m = mat.clone(); m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.uniforms.uT = tempo;
-    s.vertexShader = 'uniform float uT;\n' + CAB + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORMA);
-    s.fragmentShader = 'uniform float uT,uOlho,uRaiva,uTriste,uFeliz,uTonto,uTemOlho,uSil,uFlash; uniform vec3 uPele,uLuz;\n' + s.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.6),uFlash*.75); gl_FragColor.rgb=mix(gl_FragColor.rgb,uLuz*1.5+.35,uSil);\n#include <tonemapping_fragment>');
-    if (rosto) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + OLHO).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=1.-tampa*.9;');
+    s.vertexShader = 'uniform float uT;\n' + CAB + (rijo && !palco ? s.vertexShader : s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORMA));
+    s.fragmentShader = 'uniform float uT,uOlho,uRaiva,uTriste,uFeliz,uTonto,uTemOlho,uSil,uFlash,uBrasa; uniform vec3 uPele,uPeleB,uLuz;\n' + s.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.6),uFlash*.75); gl_FragColor.rgb=mix(gl_FragColor.rgb,uLuz*1.5+.35,uSil);\n#include <tonemapping_fragment>');
+    if (rosto) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + OLHO).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=1.-tampa*.9; if(vMapUv.y<.5) totalEmissiveRadiance+=uLuz*uBrasa*(1.-tampa*.6);');
     if (palco) { s.vertexShader = PALCO_V + s.vertexShader.replace(DEFORMA, '\nif(uRijo<.5)' + DEFORMA + BOLO); s.fragmentShader = PALCO_F + s.fragmentShader.replace('gl_FragColor.rgb=mix(gl_FragColor.rgb,uLuz*1.5+.35,uSil);\n#include <tonemapping_fragment>', LUZ(rosto)); }
   };
-  m.customProgramCacheKey = () => 'vinkou' + !!rosto + (palco ? 'palco' : ''); return m;
+  m.customProgramCacheKey = () => 'vinkou' + !!rosto + (palco ? 'palco' : rijo ? 'rijo' : ''); return m;
 }
 
 const eixoR = new THREE.Vector3(), quatR = new THREE.Quaternion(), suave = (a, b, v, dt) => a + (b - a) * (1 - Math.exp(-v * dt));
@@ -80,21 +85,34 @@ export class Vinkou {
   /** palco: uniformes extras da cena de evolução (uBolo, uRaioB, uMeio, uBorda, uRacha, uCorS, uRijo, uCorte). */
   constructor(palco = null) {
     this.palco = palco;
-    this.obj = new THREE.Group(); this.eixo = new THREE.Group(); this.obj.add(this.eixo); this.especie = null; this.forma = null;
+    this.obj = new THREE.Group(); this.eixo = new THREE.Group(); this.obj.add(this.eixo); this.guardados = new Map(); this.especie = null; this.forma = null;
     this.am = 0; this.vam = 0; this.cresce = 1; this.fase = Math.random() * 6; this.t = Math.random() * 20; this.v = 0; this.pisca = 1 + Math.random() * 3; this.rumoA = 0; this.dob = new THREE.Vector2(); this.vdob = new THREE.Vector2(); this.ant = null; this.gesto = null;
     this.pose = null; this.humor = null; this.esc = this.maior = this.maiorA = 1; this.olho = 0; this.rai = 0; this.fel = 0; this.tri = 0;
-    const f = v => ({ value: v }); this.u = { uAlt: f(.3), uAnda: f(0), uPasso: f(0), uAsa: f(0), uAsaF: f(0), uCauda: f(0), uPes: f(0), uBraco: f(0), uTr: f(0), uDobra: f(new THREE.Vector2()), uOlho: f(0), uRaiva: f(0), uTriste: f(0), uFeliz: f(0), uTonto: f(0), uTemOlho: f(1), uSil: f(0), uFlash: f(0), uPele: f(new THREE.Color()), uLuz: f(new THREE.Color(1, 1, 1)), ...palco };
+    const f = v => ({ value: v }); this.u = { uAlt: f(.3), uAnda: f(0), uPasso: f(0), uAsa: f(0), uAsaF: f(0), uCauda: f(0), uPes: f(0), uBraco: f(0), uTr: f(0), uDobra: f(new THREE.Vector2()), uOlho: f(0), uRaiva: f(0), uTriste: f(0), uFeliz: f(0), uTonto: f(0), uTemOlho: f(1), uSil: f(0), uFlash: f(0), uBrasa: f(0), uPele: f(new THREE.Color()), uPeleB: f(new THREE.Color()), uLuz: f(new THREE.Color(1, 1, 1)), ...palco };
   }
   async trocar(id, forma = 'bolinha', surge = true) {
-    this.especie = id; this.forma = forma; const base = await buscarModelo(id, forma); if (this.especie !== id || this.forma !== forma) return;
-    const m = base.clone(), c = this.c = CORPO[id] || CORPO.coragem, u = this.u, s = SENTIMENTOS.find(s => s.id === id) || SENTIMENTOS[0];
-    m.traverse(o => { if (!o.isMesh) return; const rosto = o.name.includes('rosto') || /rosto/.test(o.material.name); o.material = vestir(o.material, u, rosto && !!o.material.map, !!this.palco); o.castShadow = !rosto; o.receiveShadow = true; if (o.material.transparent) { o.material.depthWrite = true; o.material.opacity = Math.max(.8, o.material.opacity); o.renderOrder = 2; } });
+    if (this.especie !== id) this.esquecer(); this.especie = id; this.forma = forma; let m = this.guardados.get(forma); // já vestido por guardar(): troca neste mesmo quadro
+    if (!m) { const base = await buscarModelo(id, forma); if (this.especie !== id || this.forma !== forma) return; m = this.guardados.get(forma) || this.#montar(base, forma); }
+    const c = this.c = CORPO[id] || CORPO.coragem, u = this.u, s = corDe(id);
+    u.uAlt.value = forma === 'ultra' && CHEFES[id] ? 1.95 : ALTO[forma] ?? .6; u.uPes.value = forma === 'bolinha' ? 0.001 : Array.isArray(c.pes) ? c.pes[Object.keys(ALTO).indexOf(forma)] : c.pes; u.uPele.value.set(c.pele); u.uPeleB.value.set(CHEFES[id]?.cores.palpebraB ?? c.pele); u.uLuz.value.set(s.luz); u.uTemOlho.value = forma !== 'bolinha' ? 1 : id === 'paz' ? 0 : id === 'alegria' ? .75 : 1; /* .75: só um olho aberto; a boca fica no lugar do outro */ u.uCauda.value = c.cauda * .5; u.uTr.value = c.tremor;
+    this.eixo.clear(); for (const g of this.guardados.values()) if (g !== m) { g.visible = false; this.eixo.add(g); } m.visible = true; m.scale.setScalar(1); m.userData.aquece = 0; this.eixo.add(m); if (surge) this.cresce = .15;
+  }
+  /** Deixa uma forma pronta para aparecer sem travar: monta o corpo e desenha alguns quadros dele, minúsculo, para a placa de vídeo conhecer. */
+  async guardar(forma) {
+    const id = this.especie; if (!id || this.guardados.has(forma)) return; const base = await buscarModelo(id, forma); if (this.especie !== id || this.guardados.has(forma)) return;
+    if (this.forma === forma) { const atual = this.eixo.children.find(m => m.visible); if (atual) this.guardados.set(forma, atual); return; }
+    const m = this.#montar(base, forma); m.scale.setScalar(1e-4); m.userData.aquece = 8; m.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); this.guardados.set(forma, m); this.eixo.add(m);
+  }
+  /** Solta as formas guardadas que não estão na tela. */
+  esquecer() { for (const m of this.guardados.values()) if (!m.visible || m.userData.aquece) { m.removeFromParent(); m.traverse(o => { if (o.isMesh) o.material.dispose(); }); } this.guardados.clear(); }
+  #montar(base, forma) {
+    const m = base.clone(), u = this.u, rijo = RIJO.has(forma);
+    m.traverse(o => { if (!o.isMesh) return; const rosto = o.name.includes('rosto') || /rosto/.test(o.material.name); o.material = vestir(o.material, u, rosto && !!o.material.map, !!this.palco, rijo); o.castShadow = !rosto; o.receiveShadow = true; if (o.material.transparent) { o.material.depthWrite = true; o.material.opacity = Math.max(.8, o.material.opacity); o.renderOrder = 2; } });
     if (!/bolinha|filhote/.test(forma)) { // formas altas de água: primeiro só a profundidade, depois a cor. Assim uma perna não aparece em retalhos por cima da outra; o manto vem por último
       const agua = []; m.traverse(o => { if (o.isMesh && o.material.transparent) agua.push(o); });
-      for (const o of agua) { const n = /manto/.test(o.material.name) ? 4 : 2, f = o.clone(); f.material = vestir(o.material, u, false, !!this.palco); f.material.colorWrite = false; f.castShadow = f.receiveShadow = false; f.renderOrder = n; o.renderOrder = n + 1; o.parent.add(f); }
+      for (const o of agua) { const n = /manto/.test(o.material.name) ? 4 : 2, f = o.clone(); f.material = vestir(o.material, u, false, !!this.palco, rijo); f.material.colorWrite = false; f.castShadow = f.receiveShadow = false; f.renderOrder = n; o.renderOrder = n + 1; o.parent.add(f); }
     }
-    u.uAlt.value = forma === 'bolinha' ? .3 : .6; u.uPes.value = forma === 'bolinha' ? 0.001 : c.pes; u.uPele.value.set(c.pele); u.uLuz.value.set(s.luz); u.uTemOlho.value = forma !== 'bolinha' ? 1 : id === 'paz' ? 0 : id === 'alegria' ? .75 : 1; /* .75: só um olho aberto; a boca fica no lugar do outro */ u.uCauda.value = c.cauda * .5; u.uTr.value = c.tremor;
-    this.eixo.clear(); this.eixo.add(m); if (surge) this.cresce = .15;
+    return m;
   }
   tocar() { this.vam -= 3.6; }
   pousar(f) { this.vam -= Math.min(7, f); }
@@ -105,6 +123,7 @@ export class Vinkou {
 
   atualizar(e, dt) {
     if (e.especie !== this.especie || (e.forma || 'bolinha') !== this.forma) this.trocar(e.especie, e.forma, !this.semSurgir);
+    for (const m of this.guardados.values()) if (m.userData.aquece && !--m.userData.aquece) { m.visible = false; m.traverse(o => { if (o.isMesh) o.frustumCulled = true; }); }
     const u = this.u, c = this.c || CORPO.coragem, fil = this.forma !== 'bolinha', p = this.pose, t = this.t += dt, flut = fil && c.pes === 0; if (!dt) dt = 1e-4;
     // quanto andou de verdade neste quadro
     const a = this.ant || e, dx = e.x - a.x, dz = e.z - a.z, d = Math.hypot(dx, dz); this.ant = { x: e.x, z: e.z }; const vel = d > 1 ? 0 : d / dt; this.v = suave(this.v, vel, 12, dt); this.fase += Math.min(16, this.v * (fil ? 7.6 : 5)) * dt;
@@ -134,7 +153,7 @@ export class Vinkou {
     const hu = this.humor || p?.humor; this.pisca -= dt; if (this.pisca < -.15) this.pisca = 1.6 + Math.random() * 3.2; const base = j === 'sonolento' ? .16 : j === 'sereno' ? .14 : 0; let fecha = this.pisca < 0 ? 1 : base; if (hu === 'dor' || hu === 'dorme') fecha = 1;
     this.olho = suave(this.olho, fecha, 34, dt); this.rai = suave(this.rai, hu === 'bravo' ? 1 : 0, 10, dt); this.fel = suave(this.fel, hu === 'feliz' || this.gesto?.nome === 'festa' ? 1 : 0, 12, dt); this.tri = suave(this.tri, hu === 'triste' ? 1 : 0, 8, dt);
     u.uOlho.value = this.olho; u.uRaiva.value = this.rai; u.uFeliz.value = this.fel; u.uTriste.value = this.tri; u.uTonto.value = hu === 'tonto' ? 1 : 0; u.uFlash.value = Math.max(0, u.uFlash.value - dt * 7);
-    const Y = 1 + M.clamp(sy, -.55, .55), X = 1 / Math.sqrt(Y); this.eixo.scale.set(X * cr, Y * cr, X * cr);
+    if (!this.palco && RIJO.has(this.forma)) sy *= .3; const Y = 1 + M.clamp(sy, -.55, .55), X = 1 / Math.sqrt(Y); this.eixo.scale.set(X * cr, Y * cr, X * cr);
     const meio = u.uAlt.value * .5 * cr; // rolar e girar em volta do meio do corpo, não dos pés
     this.eixo.rotation.set(rx, ry, rz, 'YXZ'); this.eixo.position.set(0, y, 0); if (p?.rola) { this.eixo.rotation.x += p.rola; const q = p.rola; this.eixo.position.y += meio * (1 - Math.cos(q)); this.eixo.position.z -= meio * S(q); }
     if (p?.tomba) { const { x: lx, z: lz, a } = p.tomba; quatR.setFromAxisAngle(eixoR.set(lz, 0, -lx), a); this.eixo.quaternion.premultiply(quatR); this.eixo.position.x -= lx * meio * S(a); this.eixo.position.z -= lz * meio * S(a); this.eixo.position.y += meio * (1 - Math.cos(a)); }

@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s), perto = (v, a, b) => Math.max(a, Math.min(b, v));
 /** É aparelho de toque? Vale o tipo de ponteiro principal, não o tamanho da tela. */
 export const DE_TOQUE = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
-// o que cada botão da tela aperta no controle: ✕ 0, ○ 1, □ 2, △ 3, L1 4, R1 5, R2 7, Create 8, Options 9
+// o que cada botão da tela aperta no controle: ✕ 0, ○ 1, □ 2, △ 3, L1 4, R1 5, L2 6, R2 7, Create 8, Options 9
 const GOLPE = [0, 2, 3, 5, 4], botaoDe = e => { const b = e.closest?.('[data-b],#luta [data-g],#vinc,#fugir'); if (!b) return -1; const g = b.dataset.g; return b.dataset.b ? +b.dataset.b : g ? g === 'd' ? 0 : g === 'r' ? 1 : GOLPE[+g] : b.id === 'vinc' ? 7 : b.id === 'fugir' ? 8 : -1; };
 
 export class Toque {

@@ -69,8 +69,34 @@ const N = CELULAS + 1;
 export const GRADE = new Float32Array(N * N);
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) GRADE[j * N + i] = formula(i * PASSO - MEIO, j * PASSO - MEIO);
 
+// ---------- ilha do mal ----------
+// Fica no mar ao sul da praia, com uma grade de alturas só dela: o resto do mundo não muda em nada.
+export const ILHA = { x: 8, z: 194, raio: 45, x0: -52, z0: 140, larg: 120, comp: 110, nx: 96, nz: 88 };
+/** A ponte vai da praia (z0) até a ilha (z1). larg: metade da largura. */
+export const PONTE = { x: 8, z0: 110, z1: 151, larg: 1.5 };
+export const CHEGADA = { x: 8, z: 155.5, raio: 5, y: 1.7 };
+/** Onde fica a roda de cada chefe (o resto dele está em luta/chefes.js). */
+export const ARENAS = [{ id: 'medo', x: -17, z: 182, raio: 8.5, y: 2.5 }, { id: 'raiva', x: 34, z: 193, raio: 8.5, y: 3.3 }, { id: 'pesadelo', x: 7, z: 221, raio: 8.5, y: 4.8 }];
+export const TRILHAS = [[[8, 148], [8, 163], [6, 171], [-3, 176], [-11, 180]], [[6, 171], [14, 178], [22, 186], [29, 191]], [[6, 171], [9, 186], [6, 200], [7, 215]]];
+export const distTrilha = (x, z) => { let d = 99; for (const c of TRILHAS) for (let i = 0; i < c.length - 1; i++) d = Math.min(d, segmento(x, z, c[i], c[i + 1])); return d; };
+export const distArena = (x, z) => ARENAS.reduce((m, c) => Math.min(m, Math.hypot(x - c.x, z - c.z) - c.raio), 99);
+export const naIlha = (x, z) => z > ILHA.z0 && z < ILHA.z0 + ILHA.comp && x > ILHA.x0 && x < ILHA.x0 + ILHA.larg;
+function soloDaIlha(x, z) {
+  const dx = x - ILHA.x, dz = z - ILHA.z, d = Math.hypot(dx, dz) + (ruido(x / 13 + 70, z / 13 + 21) - .5) * 10; let y = mistura(1.9, -8, suave(37, 52, d));
+  const terra = suave(43, 32, d), tri = distTrilha(x, z); y += terra * (fractal(x / 24 + 31, z / 24 + 5, 3) - .3) * 5; y = Math.max(y, terra * 1.3 + (1 - terra) * y);
+  // dentes de pedra na beira do mar, menos na chegada
+  const serra = suave(26, 35, d) * suave(47, 40, d) * suave(20, 34, Math.hypot(x - 8, z - 152)) * suave(.42, .62, ruido(x / 8 + 11, z / 8 + 90)); y += serra * (6 + fractal(x / 5, z / 5 + 7, 2) * 9) * suave(4, 8, tri);
+  for (const a of ARENAS) y = mistura(y, a.y, suave(a.raio + 6, a.raio + .5, Math.hypot(x - a.x, z - a.z)));
+  y = mistura(y, CHEGADA.y, suave(9, 5, Math.hypot(x - CHEGADA.x, z - CHEGADA.z))); if (tri < 5) y = mistura(y, trilhaY(x, z), suave(5, 2, tri)); return y;
+}
+/** Altura do caminho: sobe devagar entre a chegada e as arenas. */
+function trilhaY(x, z) { let s = 0, w = 0; for (const p of [{ ...CHEGADA, raio: 0 }, ...ARENAS, { x: 6, z: 171, y: 2.1 }, { x: 8, z: 148, y: .5 }]) { const k = 1 / (Math.hypot(x - p.x, z - p.z) ** 3 + 1); s += p.y * k; w += k; } return s / w; }
+const IN = ILHA.nx + 1; export const GRADE_ILHA = new Float32Array(IN * (ILHA.nz + 1));
+for (let j = 0; j <= ILHA.nz; j++) for (let i = 0; i <= ILHA.nx; i++) GRADE_ILHA[j * IN + i] = soloDaIlha(ILHA.x0 + i * PASSO, ILHA.z0 + j * PASSO);
+
 /** Altura do chão, igual à malha desenhada (mesmos triângulos). */
 export function altura(x, z) {
+  if (naIlha(x, z)) { const u = (x - ILHA.x0) / PASSO, v = (z - ILHA.z0) / PASSO, i = u | 0, j = v | 0, fx = u - i, fz = v - j, k = j * IN + i, a = GRADE_ILHA[k], b = GRADE_ILHA[k + 1], c = GRADE_ILHA[k + IN], d = GRADE_ILHA[k + IN + 1]; return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz); }
   let u = (x + MEIO) / PASSO, v = (z + MEIO) / PASSO;
   u = u < 0 ? 0 : u > CELULAS - .001 ? CELULAS - .001 : u; v = v < 0 ? 0 : v > CELULAS - .001 ? CELULAS - .001 : v;
   const i = u | 0, j = v | 0, fx = u - i, fz = v - j, k = j * N + i;

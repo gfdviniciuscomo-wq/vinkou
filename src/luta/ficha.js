@@ -1,21 +1,37 @@
 // Vale para qualquer modo de luta (ao vivo ou, um dia, por turnos): atributos do lutador e conta do dano.
 // Um modo só precisa entregar, no fim: luta.fim = { vencedor, motivo } e luta.lutadores[i] com tipo e nivel;
 // progresso.js cuida do resto.
-import { AFINACAO, GUARDIAO, NOME_GUARDIAO, VINKOUS, atributos, crescimento, formaPorNivel, golpesDe, nomeDe, vantagem } from './dados.js';
+import { CHEFES, FORCA_CHEFE } from './chefes.js';
+import { AFINACAO, EVOLUIR, FORCA_FORMA, FORMAS, GUARDIAO, NOME_GUARDIAO, VINKOUS, atributos, crescimento, formaPorNivel, golpesDe, nomeDe, vantagem } from './dados.js';
 
 const DANO = .0248, PESO_NIVEL = .05;
 // Rivais: quanto da vida e dos outros atributos cada tipo tem.
-export const AJUSTE = { jogador: [1, 1], selvagem: [1, .85], visitante: [.97, .98] };
+export const AJUSTE = { jogador: [1, 1], selvagem: [1, .85], visitante: [.97, .98], chefe: [1, .98] };
+const ajusteDe = l => l.tipo === 'chefe' && CHEFES[l.especie]?.ajuste || AJUSTE[l.tipo] || AJUSTE.jogador;
 
-/** { especie, nivel, forma?, tipo: 'jogador'|'selvagem'|'visitante'|'guardiao', apelido? } */
+/** Largura do corpo em cada forma, em metros da luta: as formas grandes não entram uma na outra. */
+export const RAIO_FORMA = [.35, .35, .42, .5, .56];
+const maior = (forma, liberada) => FORMAS.indexOf(liberada) > FORMAS.indexOf(forma) ? liberada : forma;
+const numeros = (l, forma) => { if (l.tipo !== 'guardiao') return atributos(l.especie, l.nivel, forma); const g = crescimento(l.nivel, forma), G = GUARDIAO; return { vida: G.vida * .6 * g, ataque: G.ataque * .2 * g, defesa: G.defesa * .2 * g, poder: G.poder * .2 * g, velocidade: G.velocidade }; };
+/** Põe no lutador os números da forma em que ele está. A força toda do nível é a da maior forma liberada (tabela em dados.js). */
+export function vestirForma(l, forma) {
+  const a = numeros(l, l.liberada), n = FORMAS.indexOf(forma), T = l.tipo === 'chefe' && CHEFES[l.especie] ? FORCA_CHEFE : null, f = T ? T.forca[n] : FORCA_FORMA.forca[l.liberada][n], d = T ? T.defesa[n] : FORCA_FORMA.defesa[l.liberada][n], [mv, mf] = ajusteDe(l);
+  l.forma = forma; l.vidaMax = Math.round(a.vida * d * mv); l.ataque = a.ataque * f * mf; l.poder = a.poder * f * mf; l.defesa = a.defesa * d * mf; if (l.tipo !== 'guardiao') { l.golpes = golpesDe(l.especie, l.nivel, forma); if (l.raio) l.raio = RAIO_FORMA[n]; } return l;
+}
+/** liberada: até que forma ele pode evoluir no meio da luta; sem isso o jogador já está na maior.
+ *  Rival não precisa dizer: a forma dele (ou a do nível) é a maior, e ele entra bebê. O guardião tem um corpo só: 'bolinha' é ele
+ *  contido e 'filhote' é ele furioso.
+ *  { especie, nivel, forma?, liberada?, tipo: 'jogador'|'selvagem'|'visitante'|'guardiao'|'chefe', apelido? } */
 export function criarFicha(d) {
   const tipo = d.tipo || 'jogador', chefe = tipo === 'guardiao';
-  if (!chefe && !Object.hasOwn(VINKOUS, d.especie)) throw new Error('Vinkou desconhecido: ' + d.especie);
-  const nivel = chefe ? GUARDIAO.nivel : Math.max(1, Math.min(100, d.nivel | 0)), forma = d.forma || (chefe ? 'filhote' : formaPorNivel(nivel)), g = crescimento(nivel, forma);
-  const a = chefe ? { vida: GUARDIAO.vida * .6 * g, ataque: GUARDIAO.ataque * .2 * g, defesa: GUARDIAO.defesa * .2 * g, poder: GUARDIAO.poder * .2 * g, velocidade: GUARDIAO.velocidade } : atributos(d.especie, nivel, forma);
-  const [mv, mf] = AJUSTE[tipo] || AJUSTE.jogador, vida = Math.round(a.vida * mv);
-  return { tipo, especie: d.especie || 'forca', sentimento: chefe ? 'vazio' : d.especie, nome: d.apelido || (chefe ? NOME_GUARDIAO : nomeDe(d.especie, forma)), nivel, forma,
+  if (!chefe && !Object.hasOwn(VINKOUS, d.especie) && !(tipo === 'chefe' && Object.hasOwn(CHEFES, d.especie))) throw new Error('Vinkou desconhecido: ' + d.especie);
+  const nivel = chefe ? GUARDIAO.nivel : Math.max(1, Math.min(100, d.nivel | 0)), dada = d.forma || (chefe ? 'filhote' : formaPorNivel(nivel));
+  const liberada = maior(dada, d.liberada), forma = !EVOLUIR.ligado ? liberada : tipo === 'jogador' ? dada : 'bolinha';      // desligado: já entra na maior
+  const a = numeros({ tipo, especie: d.especie, nivel }, forma);
+  const [mv, mf] = ajusteDe({ tipo, especie: d.especie }), vida = Math.round(a.vida * mv);
+  const l = { tipo, especie: d.especie || 'forca', sentimento: chefe ? 'vazio' : d.especie, nome: d.apelido || (chefe ? NOME_GUARDIAO : nomeDe(d.especie, forma)), nivel, forma, liberada,
     vida, vidaMax: vida, ataque: a.ataque * mf, defesa: a.defesa * mf, poder: a.poder * mf, velocidade: a.velocidade, golpes: chefe ? [...GUARDIAO.golpes] : golpesDe(d.especie, nivel, forma) };
+  if (liberada !== forma) { vestirForma(l, forma); l.vida = l.vidaMax; } return l;
 }
 /** Cresce junto com a vida, então a luta entre iguais dura o mesmo em qualquer nível. */
 export function calcularDano(de, para, golpe) {

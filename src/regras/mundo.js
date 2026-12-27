@@ -1,6 +1,6 @@
 // O que existe no mundo e onde. O visual desenha esta lista; as regras colidem com ela.
 import { sorteio, ruido, fractal, suave } from './ruido.js';
-import { altura, inclinacao, distCaminho, distLago, distClareira, LAGO, TREINO, CAVERNA } from './terreno.js';
+import { altura, inclinacao, distCaminho, distLago, distClareira, distTrilha, distArena, naIlha, LAGO, TREINO, CAVERNA, ILHA, PONTE, CHEGADA, ARENAS, TRILHAS } from './terreno.js';
 
 export const SENTIMENTOS = [
   { id: 'coragem', nome: 'Coragem', cor: 0xe8432f, luz: 0xffb13d },
@@ -47,6 +47,10 @@ export const ZONAS_SELVAGENS = [
   { id: 'bosque-sul', nome: 'Bosque do Sul', x: -34, z: 60, raio: 21, nivel: [7, 10] },
   { id: 'colina-oeste', nome: 'Colina do Oeste', x: -48, z: -30, raio: 20, nivel: [9, 12] },
   { id: 'mato-caverna', nome: 'Mato da Caverna', x: 6, z: -58, raio: 18, nivel: [12, 15] },
+  // na ilha do mal, do mais perto da ponte ao mais fundo
+  { id: 'mato-beira', nome: 'Beira Sombria', x: 26, z: 169, raio: 11, nivel: [18, 36], ilha: true },
+  { id: 'mato-seco', nome: 'Mata Seca', x: -17, z: 205, raio: 13, nivel: [35, 62], ilha: true },
+  { id: 'mato-breu', nome: 'Fundo do Breu', x: 29, z: 216, raio: 12.5, nivel: [60, 100], ilha: true },
 ];
 /** Em que mato alto este ponto está? (null fora dele) */
 export function zonaEm(x, z) { if (matoAlto(x, z) < .3) return null; let m = null, d = 1; for (const q of ZONAS_SELVAGENS) { const t = Math.hypot(x - q.x, z - q.z) / q.raio; if (t < d) { d = t; m = q; } } return m; }
@@ -56,12 +60,17 @@ export const DUELISTAS = [
   { id: 'rosa', lugar: 'vila', x: -5.2, z: 12.6, rot: 2.8, nivel: 5 },
   { id: 'nino', lugar: 'lago', x: 27.6, z: -13.6, rot: .5, nivel: 8 },
   { id: 'dandara', lugar: 'caverna', x: -28.4, z: -48.2, rot: 1.1, nivel: 12 },
+  { id: 'zico', lugar: 'ilha', x: 12.2, z: 161, rot: -1.9, nivel: 26 },
+  { id: 'iara', lugar: 'ilha', x: 14.6, z: 187, rot: -1.4, nivel: 42 },
+  { id: 'bento', lugar: 'ilha', x: 2.2, z: 197, rot: 1.2, nivel: 60 },
+  { id: 'maia', lugar: 'ilha', x: 15.4, z: 210.5, rot: -1.6, nivel: 82 },
 ];
 /** Onde o guardião espera, dentro da caverna. */
 export const GUARDIAO = { x: CAVERNA.x, z: CAVERNA.fundo + 6, y: CAVERNA.y, rot: 0, nivel: 16 };
 
 /** 0..1: onde fica o mato alto. */
 export function matoAlto(x, z) {
+  if (naIlha(x, z)) { let q = 0; for (const o of ZONAS_SELVAGENS) if (o.ilha) q = Math.max(q, suave(o.raio, o.raio * .72, Math.hypot(x - o.x, z - o.z))); return q <= 0 ? 0 : q * suave(.24, .38, ruido(x / 8 + 3, z / 8 + 8)) * suave(2.2, 3.4, distTrilha(x, z)) * suave(.4, 2, distArena(x, z)) * suave(.9, 1.3, altura(x, z)); }
   let zona = 0; for (const q of ZONAS_SELVAGENS) zona = Math.max(zona, suave(q.raio, q.raio * .72, Math.hypot(x - q.x, z - q.z)));
   return zona <= 0 ? 0 : zona * suave(.3, .44, ruido(x / 9 + 3, z / 9 + 8)) * suave(2, 3.2, distCaminho(x, z)) * suave(-.6, 1, distClareira(x, z)) * suave(27.5, 29.5, distLago(x, z)) * suave(31, 34, Math.hypot(x, z));
 }
@@ -104,6 +113,22 @@ export const ARVORES = [], PEDRAS = [], MOITAS = [];
   }
 }
 
+// Ilha do mal: árvores secas, pedras pontudas, cristais e as rodas dos chefes. Sorteio próprio, para não mexer no resto do mundo.
+export const SECAS = [], DENTES = [], CRISTAIS = [], MARCOS = [], TOCHAS = [];
+{
+  const r = sorteio(666), longe = (l, x, z, d) => l.every(o => (o.x - x) ** 2 + (o.z - z) ** 2 > d * d), ponto = () => ({ x: ILHA.x + (r() - .5) * 92, z: ILHA.z + (r() - .5) * 92 });
+  const duel = (x, z) => DUELISTAS.every(d => Math.hypot(x - d.x, z - d.z) > 4), livre = (x, z, f) => distTrilha(x, z) > 2.4 + f && distArena(x, z) > 2.2 + f && Math.hypot(x - CHEGADA.x, z - CHEGADA.z) > 5 + f && duel(x, z) && altura(x, z) > .7;
+  for (let i = 0; i < 2600 && SECAS.length < 58; i++) { const { x, z } = ponto(), g = inclinacao(x, z); if (!livre(x, z, .4) || Math.hypot(g.x, g.z) > 1.1 || !longe(SECAS, x, z, 4.6)) continue; SECAS.push({ x, z, y: altura(x, z), rot: r() * 6.28, esc: .75 + r() * .75, tipo: i % 3, tom: r() }); }
+  for (let i = 0; i < 1600 && DENTES.length < 46; i++) { const { x, z } = ponto(), esc = .5 + r() ** 2 * 1.4; if (!livre(x, z, esc) || matoAlto(x, z) > .3 && r() < .7 || !longe(SECAS, x, z, 1.4 + esc) || !longe(DENTES, x, z, 3.4)) continue; DENTES.push({ x, z, y: altura(x, z), rot: r() * 6.28, esc, tipo: i % 3 }); }
+  for (let i = 0; i < 1600 && CRISTAIS.length < 34; i++) { const { x, z } = ponto(), esc = .35 + r() * .5; if (!livre(x, z, -.6) || !longe(SECAS, x, z, 1.5) || !longe(DENTES, x, z, 2) || !longe(CRISTAIS, x, z, 5)) continue; CRISTAIS.push({ x, z, y: altura(x, z), rot: r() * 6.28, esc }); }
+  // cada roda tem nove pedras em pé, com a entrada aberta para o caminho
+  for (const [i, a] of ARENAS.entries()) { const [px, pz] = TRILHAS[i].at(-1), e = Math.atan2(px - a.x, pz - a.z); for (let k = 0; k < 9; k++) { const g = e + .52 + k * (6.283 - 1.04) / 8, x = a.x + Math.sin(g) * (a.raio + .5), z = a.z + Math.cos(g) * (a.raio + .5); MARCOS.push({ x, z, y: altura(x, z), rot: g, arena: a.id, esc: .85 + r() * .4, k }); } }
+  for (const c of TRILHAS) for (let i = 1; i < c.length; i++) { const [x0, z0] = c[i - 1], [x, z] = c[i], d = Math.hypot(x - x0, z - z0), s = i % 2 ? 1 : -1, q = { x: (x + x0) / 2 - (z - z0) / d * 2 * s, z: (z + z0) / 2 + (x - x0) / d * 2 * s }; if (longe(TOCHAS, q.x, q.z, 5) && altura(q.x, q.z) > .8 && distTrilha(q.x, q.z) > 1.3) TOCHAS.push({ ...q, y: altura(q.x, q.z) }); }
+}
+export const PLACA_ILHA = { x: 10.6, z: 107.4, rot: Math.PI + .35 }, FOGO = { x: 5.4, z: 157, y: altura(5.4, 157) };
+/** Altura do tablado da ponte: sobe no meio, como uma lombada comprida. */
+export const alturaDaPonte = z => { const t = Math.max(0, Math.min(1, (z - PONTE.z0) / (PONTE.z1 - PONTE.z0))); return (altura(PONTE.x, PONTE.z0) + .12) * (1 - t) + (altura(PONTE.x, PONTE.z1) + .12) * t + Math.sin(t * Math.PI) * 1.5; };
+
 // ---------- colisores ----------
 // redondo: {x,z,r,y0,y1}   caixa: {x,z,hx,hz,rot,y0,y1}   cam: 0 = câmera ignora, 1 = câmera para, 2 = só a câmera
 export const COLISORES = [];
@@ -136,6 +161,13 @@ for (const p of PEDRAS) redondo(p.x, p.z, p.esc * .86, p.y - 1, p.y + p.esc * .7
   caixa(c.x, c.fundo + 1.4, c.meia + 2, 2, 0, 0, 14, 1);
 }
 
+{ // ilha do mal: ponte com corrimão, árvores, pedras e as rodas
+  const n = 20, d = (PONTE.z1 - PONTE.z0) / n; for (let i = 0; i < n; i++) { const z = PONTE.z0 + (i + .5) * d, y = alturaDaPonte(z); caixa(PONTE.x, z, PONTE.larg, d / 2 + .02, 0, y - .3, y); if (i > 1 && i < n - 1) for (const s of [-1, 1]) caixa(PONTE.x + s * (PONTE.larg - .02), z, .1, d / 2 + .02, 0, y - .3, y + 1.6); }
+  redondo(PLACA_ILHA.x, PLACA_ILHA.z, .3, 0, altura(PLACA_ILHA.x, PLACA_ILHA.z) + 1.9); redondo(FOGO.x, FOGO.z, .55, FOGO.y - 1, FOGO.y + .8);
+  for (const a of SECAS) redondo(a.x, a.z, .3 * a.esc, a.y - 2, a.y + 5); for (const p of DENTES) redondo(p.x, p.z, p.esc * .62, p.y - 1, p.y + p.esc * 1.9, p.esc > 1 ? 1 : 0);
+  for (const c of CRISTAIS) redondo(c.x, c.z, c.esc * .5, c.y - 1, c.y + c.esc * 1.3); for (const m of MARCOS) redondo(m.x, m.z, .42 * m.esc, m.y - 1, m.y + 2.6 * m.esc); for (const t of TOCHAS) redondo(t.x, t.z, .12, t.y - 1, t.y + 1.5);
+}
+
 const CEL = 8, mapa = new Map(); let marca = 0;
 COLISORES.forEach(c => {
   const r = c.r ?? Math.hypot(c.hx, c.hz); c.marca = 0;
@@ -158,4 +190,5 @@ export const LUGARES = [
   { nome: 'Praça dos Ovos', x: 0, z: 0, r: 17 }, { nome: 'Lago Claro', x: LAGO.x, z: LAGO.z, r: 34 },
   { nome: 'Treino', x: TREINO.x, z: TREINO.z, r: 16 }, { nome: 'Caverna', x: CAVERNA.x, z: -78, r: 17 },
   { nome: 'Praia', x: 8, z: 104, r: 20 }, { nome: 'Campo Alto', x: 66, z: 44, r: 24 },
+  { nome: 'Clareira do Medo', x: ARENAS[0].x, z: ARENAS[0].z, r: 9 }, { nome: 'Cratera da Raiva', x: ARENAS[1].x, z: ARENAS[1].z, r: 9 }, { nome: 'Círculo do Pesadelo', x: ARENAS[2].x, z: ARENAS[2].z, r: 9 }, { nome: 'Ilha Sombria', x: ILHA.x, z: ILHA.z, r: 46 },
 ];

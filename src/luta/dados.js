@@ -1,5 +1,9 @@
 // Dados dos Vinkous, golpes, vantagens e zonas. Só números e textos: nada de tela.
 
+import { CHEFES } from './chefes.js';
+import { GOLPES_FORMAS, autosDe, conjuntoDe, finalDe } from './golpes-formas.js';
+export { GOLPES_POR_FORMA } from './golpes-formas.js';
+
 // NOMES: único lugar do jogo com os nomes. [bolinha, filhote]. Trocar aqui muda em tudo.
 export const NOMES = {
   coragem:   ['Bravi', 'Bravaro'],
@@ -15,11 +19,29 @@ export const NOMES = {
 };
 export const NOME_GUARDIAO = 'Vaziúro';
 
-export const NIVEL_MAXIMO = 100, NIVEL_TESTE = 20;         // a versão de teste para no 20
+export const NIVEL_MAXIMO = 100;
 export const FORMAS = ['bolinha', 'filhote', 'super', 'suprema', 'ultra'];
 export const NIVEL_FORMA = [1, 15, 35, 55, 80];
 export const NIVEL_GOLPE = [1, 1, 5, 15];                  // o quarto golpe pede também a evolução
 const CRESCE = .08, SALTO_FORMA = 1.1;
+// ---- Evoluir no meio da luta ----
+// A força toda do nível é a da maior forma liberada. Nas menores ele tem só uma parte dela, e sobe a cada transformação.
+// Uma linha por maior forma liberada; uma coluna por forma em que ele está. Serve para qualquer lutador que diga 'liberada'.
+export const FORCA_FORMA = { // forca: ataque e poder; defesa: defesa e vida
+  forca:  { bolinha: [1], filhote: [.85, 1], super: [.77, .88, 1], suprema: [.68, .79, .89, 1], ultra: [.6, .7, .8, .9, 1] },
+  defesa: { bolinha: [1], filhote: [.92, 1], super: [.86, .93, 1], suprema: [.8, .87, .93, 1], ultra: [.75, .81, .88, .94, 1] },
+};
+// ligado: A CHAVE. false desliga tudo e a luta volta a ser a de antes (cada um já entra na maior forma, com toda a força).
+// enche: quanto a barra ganha do que o Vínculo ganharia (menos de 1: mais demorada). Encheu uma vez e apertou: ele passa por todas as
+// formas, uma a uma, até a maior liberada. estouro: quando a primeira forma muda (s, com a luta parada); passo: tempo de cada forma
+// seguinte; resto: o que sobra depois da última, quando o outro é jogado para trás (empurra, em metros).
+// cura: parte da vida que volta para quem evolui apertando o botão.
+// rival: evolui sozinho, uma forma por vez, quando a vida cai até 'quase'; volta com mais 'cura', e o jogador recupera 'ajuda'.
+// guardiao: a transformação única do guardião da caverna. chefe: só quando ia ser derrotado, uma vez por forma, até a Ultra.
+export const EVOLUIR = { ligado: true, enche: .92, estouro: .62, passo: .6, resto: .68, empurra: 2.4, cura: .3,
+  rival: { quase: .22, cura: .45, ajuda: .15 }, guardiao: { quase: .22, cura: .32, ajuda: .15 }, chefe: { quase: 0, cura: .6, ajuda: .4 } };
+/** Como o Vinkou de quem tem esta forma liberada anda no mundo. */
+export const formaNoMundo = forma => EVOLUIR.ligado ? 'bolinha' : forma;
 
 // Porcentagens de um Vinkou médio (100). Velocidade não cresce com o nível.
 const V = (vida, ataque, defesa, poder, velocidade, jeito) => ({ jeito, base: { vida, ataque, defesa, poder, velocidade } });
@@ -104,6 +126,14 @@ G('vazio2', 'Atropelo Oco', 'investida', 'ataque', 20, 6.5, .95, 5, ef('empurra'
 G('vazio3', 'Chuva de Cinzas', 'area', 'poder', 22, 10, 1.15, 6.5, ef('lento', 1.5, .6), { raio: 2.3, trava: .45, semRebate: true });
 G('vazio4', 'Grande Silêncio', 'area', 'poder', 33, 4.4, 1.6, 10, ef('empurra', 0, 1.5), { ...EU, passo: .2, semRebate: true });
 
+// Chefes da ilha do mal (chefes.js): os quatro do guardião, com nome próprio, avisos longos e mais leves.
+for (const [e, { golpes: [a, b, c, d] }] of Object.entries(CHEFES)) {
+  G(e + '1', a, 'projetil', 'poder', 12, 9, .45, 2.6, ef('empurra', 0, .6), { raio: .35, vel: 7.5 });
+  G(e + '2', b, 'investida', 'ataque', 18, 7, .6, 5, ef('empurra', 0, 1.5), { raio: .35, vel: 10, trava: .3, persegue: true });
+  G(e + '3', c, 'area', 'poder', 20, 9, .95, 7, ef('lento', 1.2, .7), { raio: 1.7, trava: .4, semRebate: true });
+  G(e + '4', d, 'area', 'poder', 30, 3.6, 1.3, 11, ef('empurra', 0, 1.5), { ...EU, passo: .4, semRebate: true });
+}
+
 // Golpes básicos: saem sozinhos, por instinto. usa 'misto': média de ataque e poder.
 const B = (id, nome, visual, forca, alcance, preparo, mais) => G(id, nome, visual, 'misto', forca, alcance, preparo, 0, ef('empurra', 0, .45), { basico: true, trava: .1, ...mais });
 B('cabecada', 'Cabeçadinha', 'investida', 6, 2.2, .3, { raio: .2, vel: 9 });
@@ -159,17 +189,24 @@ export const JEITOS = {
   sonho:     J(2.6, [.45, 1], .35, .75, .16, { onda: [2, 1] }),
   vazio:     J(1.8, [.9, 1.5], .1, .8, 0),
 };
+for (const [e, c] of Object.entries(CHEFES)) { JEITOS[e] = J(...c.luta); BASICOS[e] = { bolinha: c.basicos, filhote: c.basicos }; }
 // Acerto fino para ninguém ficar para trás: multiplica todo dano que o Vinkou causa.
 export const AFINACAO = { coragem: .97, verdade: .89, amizade: .945, forca: .885, alegria: 1.19, liberdade: 1.24, paz: .88, sabedoria: .98, esperanca: .985, sonho: 1.105 };
 
+Object.assign(GOLPES, GOLPES_FORMAS);                // da segunda forma em diante, cada forma tem os seus (golpes-formas.js)
+/** Golpes automáticos e golpe do Vínculo de quem está nesta forma. */
+export const basicosDe = (sentimento, forma) => autosDe(sentimento, forma) || BASICOS[sentimento][forma === 'bolinha' ? 'bolinha' : 'filhote'];
+export const especialDe = (sentimento, forma) => finalDe(sentimento, forma) || sentimento + 'E';
 export const golpesDe = (especie, nivel, forma = 'bolinha') =>
-  NIVEL_GOLPE.map((n, i) => especie + (i + 1)).filter((_, i) => nivel >= NIVEL_GOLPE[i] && (i < 3 || forma !== 'bolinha'));
+  NIVEL_GOLPE.map((n, i) => conjuntoDe(especie, forma)?.[i] ?? especie + (i + 1)).filter((_, i) => nivel >= NIVEL_GOLPE[i] && (i < 3 || forma !== 'bolinha'));
+/** A forma que vem depois desta, ou null na última. */
+export const proximaForma = forma => FORMAS[FORMAS.indexOf(forma) + 1] ?? null;
 export const formaPorNivel = nivel => FORMAS[NIVEL_FORMA.filter(n => nivel >= n).length - 1];
-export const nomeDe = (especie, forma = 'bolinha') => NOMES[especie][forma === 'bolinha' ? 0 : 1];
+export const nomeDe = (especie, forma = 'bolinha') => CHEFES[especie] ? CHEFES[especie].nomes[FORMAS.indexOf(forma)] : NOMES[especie][forma === 'bolinha' ? 0 : 1];
 export const crescimento = (nivel, forma = 'bolinha') => (1 + CRESCE * (nivel - 1)) * SALTO_FORMA ** Math.max(0, FORMAS.indexOf(forma));
 /** Atributos inteiros, prontos para mostrar na ficha. */
 export function atributos(especie, nivel, forma = 'bolinha') {
-  const b = VINKOUS[especie].base, g = crescimento(nivel, forma), r = Math.round;
+  const b = (VINKOUS[especie] || CHEFES[especie]).base, g = crescimento(nivel, forma), r = Math.round;
   return { vida: r(b.vida * .6 * g), ataque: r(b.ataque * .2 * g), defesa: r(b.defesa * .2 * g), poder: r(b.poder * .2 * g), velocidade: b.velocidade };
 }
 
@@ -182,4 +219,7 @@ export const ZONAS = [
   { id: 'lago', nome: 'Beira do lago', min: 8, max: 13 },
   { id: 'cinza', nome: 'Campo cinza', min: 11, max: 16 },
   { id: 'caverna', nome: 'Boca da caverna', min: 14, max: 19 },
+  { id: 'beira', nome: 'Beira sombria', min: 18, max: 36 },          // daqui para baixo, na ilha do mal
+  { id: 'seca', nome: 'Mata seca', min: 35, max: 62 },
+  { id: 'breu', nome: 'Fundo do breu', min: 60, max: 100 },
 ];

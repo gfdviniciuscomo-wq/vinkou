@@ -46,6 +46,9 @@ const T = {
     mel: ['8.8-A.B.', 'C...B.A.', 'A.8-A.C.', 'D...B...', '8.8-A.B.', 'C.E.C...', 'D.C.B.A.', 'B.....--', 'E.D.C.A.', 'D.C.B.9.', 'C...A.8.', 'A.B.C...', 'E.D.C.A.', 'D.E.F...', 'E.D.C.B.', 'B.....--'], melI: 'metal', prato: 'x-xxx-xx', bumbo: 'x--x-x--', caixa: '--x---x-' },
   guardiao: { bpm: 126, tom: 45, esc: MENOR, acordes: [0, 0, 5, 4, 0, 0, 1, 4, 3, 3, 0, 0, 5, 5, 4, 4], arp: '8-9-8-5-', arpI: 'corda', baixo: '1-11-1-2',
     mel: ['C.....B.', 'C...9...', 'D.....C.', 'B.......', 'C.....E.', 'F...E...', 'D...B...', 'E.....--', 'F.....E.', 'D...F...', 'E.....C.', '9.......', 'D.....C.', 'B...D...', 'E.......', '7.....--'], melI: 'metal', prato: '--x---x-', bumbo: 'x-x---x-', caixa: '----x---', tambor: 'x--x--x-', cama: 1 },
+  sombria: { bpm: 80, tom: 50, esc: MENOR, acordes: [0, 5, 0, 1, 3, 5, 4, 4], arp: '1---5---', arpI: 'sino', baixo: '1.......', mel: ['8.....7.', '6...5...', '8...9.8.', '6.......', 'A.....9.', '8...6...', '7...5...', '4.....--'], melI: 'flauta', cama: 1 },
+  chefe: { bpm: 138, tom: 47, esc: MENOR, acordes: [0, 0, 1, 0, 5, 5, 4, 4, 0, 0, 1, 1, 3, 5, 4, 4], arp: '8-9-8-C-', arpI: 'corda', baixo: '1-1-12-1',
+    mel: ['C...B.C.', 'D.....C.', 'F...E.D.', 'C.......', 'A...C.E.', 'F.E.D...', 'B...D...', 'E.....--', 'C.C.D.E.', 'F.....E.', 'D.E.D.B.', 'C.......', 'A.C.F...', 'E.D.C...', 'B...9...', '7.....--'], melI: 'metal', prato: 'x-x-x-xx', bumbo: 'x--xx---', caixa: '----x---', tambor: 'x-----x-', cama: 1 },
   sereno: { bpm: 72, tom: 62, esc: MAIOR, acordes: [0, 5, 3, 4], arp: '1-5-8-5-', arpI: 'sino', baixo: '1.......', mel: ['5...8...', 'C...A...', 'A...8...', '9.......'], melI: 'flauta', cama: 1 },
 };
 const grau = (s, g) => s.tom + s.esc[((g % 7) + 7) % 7] + 12 * Math.floor(g / 7), num = c => parseInt(c, 16) - 1;
@@ -122,7 +125,7 @@ const nota = (m, t, d = .2, v = .5, i = 'sino') => I[i](m, t, d, v, efGanho);
 function sopro(t, d, f1, f2, v, q = 1.2, tipo = 'bandpass') { const f = filtro(tipo, f1, q); f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + d); const g = C.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + d * .3); g.gain.exponentialRampToValueAtTime(.0001, t + d); f.connect(g); g.connect(efGanho); g.connect(eco); chiado(t, d, f); }
 function tom(tipo, f1, f2, t, d, v) { const g = env(t, .006, d, v); g.connect(efGanho); osc(tipo, f1, t, d, g, f2); return g; }
 // voz de cada Vinkou: altura e jeito
-const VOZ = { coragem: [520, 1.35, 'square'], verdade: [700, .8, 'sine'], amizade: [600, 1.2, 'triangle'], forca: [240, .8, 'sawtooth'], alegria: [880, 1.6, 'square'], liberdade: [990, 1.4, 'triangle'], paz: [460, .92, 'triangle'], sabedoria: [420, 1.12, 'sine'], esperanca: [820, 1.25, 'sine'], sonho: [390, .7, 'sine'], vazio: [82, .6, 'sawtooth'] };
+const VOZ = { coragem: [520, 1.35, 'square'], verdade: [700, .8, 'sine'], amizade: [600, 1.2, 'triangle'], forca: [240, .8, 'sawtooth'], alegria: [880, 1.6, 'square'], liberdade: [990, 1.4, 'triangle'], paz: [460, .92, 'triangle'], sabedoria: [420, 1.12, 'sine'], esperanca: [820, 1.25, 'sine'], sonho: [390, .7, 'sine'], vazio: [82, .6, 'sawtooth'], medo: [170, .7, 'triangle'], raiva: [105, .75, 'sawtooth'], pesadelo: [230, .6, 'sine'] };
 const E = {
   clique: t => { tom('triangle', 660, 880, t, .07, .22); }, foco: t => { tom('triangle', 520, 560, t, .04, .1); }, volta: t => { tom('triangle', 620, 420, t, .09, .2); },
   confirma: t => { nota(72, t, .15, .5); nota(79, t + .09, .3, .5); }, abre: t => { nota(67, t, .12, .35); nota(74, t + .07, .2, .35); }, nega: t => { tom('triangle', 300, 210, t, .18, .25); },
@@ -154,4 +157,6 @@ export function voz(especie, tipo = 'oi', alto = 1) {
   if (!C || C.state !== 'running') return; const [f, k, w] = VOZ[especie] || VOZ.coragem, t = C.currentTime + .005, v = (w === 'sine' || w === 'triangle' ? .26 : .09) * alto, filt = filtro('lowpass', f * 5, 1), g = C.createGain(); filt.connect(g).connect(efGanho); const s = (a, b, i, d) => { const e = env(t + i, .012, d, v); e.connect(filt); osc(w, f * a, t + i, d, e, f * b); };
   if (tipo === 'oi') { s(1, k, 0, .1); s(k, k * 1.25, .12, .13); } else if (tipo === 'forte') { s(.8, 1.5 * Math.max(1, k), 0, .2); } else if (tipo === 'ai') { s(1.5, .7, 0, .16); } else if (tipo === 'feliz') { s(1, 1.3, 0, .08); s(1.25, 1.6, .1, .08); s(1.6, 2, .2, .16); } else { s(1, .8, 0, .2); }
 }
+/** Saída dos efeitos e a caixa de instrumentos, para golpes-som.js. */
+export const oficina = () => ({ C, efGanho, eco, tom, sopro, nota });
 export const contexto = () => C, noFinal = () => fimSom; // noFinal: só para gravar o som nos testes

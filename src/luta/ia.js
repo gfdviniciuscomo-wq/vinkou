@@ -1,6 +1,6 @@
 // Quem pensa pelos rivais. O instinto mexe o corpo de quem não é jogador. O treinador dá ordens: o duelista e
 // o guardião têm um; o selvagem não. No Vinkou do jogador só sai sozinho o golpe básico, quando o rival está perto.
-import { BASICOS, GOLPES, JEITOS } from './dados.js';
+import { GOLPES, JEITOS, basicosDe, especialDe } from './dados.js';
 import { sortear, entre } from './acaso.js';
 
 export const novoInstinto = semente => ({ r: semente | 0, pausa: .5, lado: 1, troca: 0, visto: -1, foge: null, basico: null, espera: 0, longe: 0, teima: 0, vontade: 2, cheio: 0, tapa: false, corre: 0 });
@@ -50,12 +50,12 @@ export function rotaDeFuga(luta, eu, ele, p) {
 export function golpePerto(eu, ele, o, dt) {
   const m = eu.instinto, j = JEITOS[eu.sentimento], dx = ele.x - eu.x, dz = ele.z - eu.z, d = Math.hypot(dx, dz) || 1e-6; m.pausa -= dt;
   if (m.pausa > 0 || (o.mx * dx + o.mz * dz) / d < -.25) return null;
-  if (!m.basico) { const b = BASICOS[eu.sentimento][eu.forma === 'bolinha' ? 'bolinha' : 'filhote']; m.basico = b[Math.floor(sortear(m) * b.length)]; }
+  if (!m.basico) { const b = basicosDe(eu.sentimento, eu.forma); m.basico = b[Math.floor(sortear(m) * b.length)]; }
   if (d > Math.min(2.4, alcanceUtil(GOLPES[m.basico]))) return null;
   const id = m.basico; m.basico = null; m.pausa = entre(m, ...j.pausa) + .15; return id;
 }
 /** Chance de o rival rebater, conforme a força dele. */
-const TAPA = { selvagem: n => .02 + n * .006, visitante: n => .06 + n * .011, guardiao: () => .16, jogador: () => 0 };
+const TAPA = { selvagem: n => .02 + n * .006, visitante: n => .06 + n * .011, guardiao: () => .16, chefe: n => Math.min(.3, .08 + n * .006), jogador: () => 0 };
 
 /** O corpo: devolve { mx, mz, desviar, defender, usar } em que usar é o golpe a começar agora (ou null). */
 export function instinto(luta, eu, ele, dt) {
@@ -78,13 +78,13 @@ export function instinto(luta, eu, ele, dt) {
   }
   // Barra cheia e ninguém mandou: solta o especial sozinho depois de um tempo.
   m.cheio = eu.vinculo >= 100 ? m.cheio + dt : 0;
-  if (!eu.ordem && m.cheio > 2.5 && eu.estado === 'livre') { eu.ordem = eu.sentimento + 'E'; eu.ordemT = 2.5; eu.ordemMandada = false; }
+  if (!eu.ordem && m.cheio > 2.5 && eu.estado === 'livre') { eu.ordem = especialDe(eu.sentimento, eu.forma); eu.ordemT = 2.5; eu.ordemMandada = false; }
   // O outro foge correndo? Vai atrás, chega perto e só bate de onde alcança: fugir não deixa ninguém a salvo.
   const foge = (ele.vx * dx + ele.vz * dz) > 1.2; m.corre = foge && d > 2.6 ? Math.min(1.5, m.corre + dt) : Math.max(0, m.corre - dt * 2); const corre = m.corre > .5;
   const volta = d > 1.6 && luta.mundo ? luta.mundo.caminho(eu, ele) : null;      // casa, barranco ou água no meio: por onde dar a volta
   let alvo = eu.ordem;
   if (!alvo && m.pausa <= 0) {
-    if (!m.basico) { const b = BASICOS[eu.sentimento][eu.forma === 'bolinha' ? 'bolinha' : 'filhote']; m.basico = b[Math.floor(sortear(m) * b.length)]; m.espera = j.espera; m.teima = 0; }
+    if (!m.basico) { const b = basicosDe(eu.sentimento, eu.forma); m.basico = b[Math.floor(sortear(m) * b.length)]; m.espera = j.espera; m.teima = 0; }
     m.espera -= dt; m.teima += dt;
     if (m.espera <= 0 || guardaAberta(ele)) alvo = m.basico;
     if (m.teima > j.espera + 2.5) m.basico = null;
@@ -112,6 +112,7 @@ export function instinto(luta, eu, ele, dt) {
 // escolhe: chance de mandar o melhor golpe; abertura: chance de esperar a guarda abrir; mexe: quanto anda (só jogador).
 export const PERFIS = {
   visitante: { desvio: .2, rebate: 0, erro: .17, pausa: [2.4, 4.5], escolhe: .4, abertura: .1 },
+  chefe: { desvio: .15, rebate: 0, erro: .15, pausa: [1.4, 2.8], escolhe: .6, abertura: .1 },
   guardiao: { desvio: 0, rebate: 0, erro: 0, pausa: [1.2, 2.2], escolhe: .6, abertura: 0 },
 };
 export const novoTreinador = (perfil, semente) => ({ perfil, r: semente | 0, pausa: 1.5, visto: -1, foge: null, jeito: null, guarda: 0, lado: 1, troca: 0, anda: true });
@@ -126,6 +127,7 @@ function passear(luta, eu, ele, m, dt, perfil, p, o) {
 }
 export function treinar(luta, lado, m, dt = 1 / 60, perfil = PERFIS[m.perfil]) {
   const eu = luta.lutadores[lado], ele = luta.lutadores[1 - lado], gente = eu.tipo === 'jogador', o = { golpe: 0, desviar: false, defender: false, segurar: false, mx: 0, mz: 0, especial: false, fugir: false };
+  if (gente && eu.evo >= 100 && eu.liberada !== eu.forma) { o.evoluir = true; return o; }
   m.pausa -= dt;
   const p = perigo(luta, eu, ele), g = p && GOLPES[p.golpe], conta = p && (gente ? !g.basico : p.forte);
   if (gente) passear(luta, eu, ele, m, dt, perfil, p, o);

@@ -1,7 +1,7 @@
 // Modo de luta ao vivo, em passo fixo: o jogador anda, rola, rebate e manda os golpes; o rival pensa sozinho.
 // Só este arquivo e ia.js conhecem este modo. O estado é um objeto simples (JSON).
-import { GOLPES, GUARDIAO, vantagem } from './dados.js';
-import { calcularDano, criarFicha } from './ficha.js';
+import { EVOLUIR, FORMAS, GOLPES, GUARDIAO, especialDe, nomeDe, proximaForma, vantagem } from './dados.js';
+import { RAIO_FORMA, calcularDano, criarFicha, vestirForma } from './ficha.js';
 import { sortear, entre } from './acaso.js';
 import { golpeForte, golpePerto, guardaAberta, instinto, novoInstinto, novoTreinador, perigo, rotaDeFuga, treinar } from './ia.js';
 
@@ -14,15 +14,15 @@ export const DESVIO = { dura: .34, vel: 10.5, imune: .26, recarga: 3.5, guarda: 
 export const REBATER = { janela: .28, pausa: .34, passa: .4, passaArea: .65, aberto: .85 };
 const FASE = 1.3, EMOCAO = 2, ABERTURA = 1.2, INSTINTO_DESVIO = 5;
 const VINCULO = { bater: 3, forte: 7, apanhar: 2.5, boaOrdem: 12, rebateu: 16, rebateuFraco: 6 };
-export const ordemVazia = () => ({ golpe: 0, mx: 0, mz: 0, desviar: false, defender: false, segurar: false, especial: false, fugir: false });
+export const ordemVazia = () => ({ golpe: 0, mx: 0, mz: 0, desviar: false, defender: false, segurar: false, especial: false, evoluir: false, fugir: false });
 
 function criarLutador(d, lado, semente) {
   const f = criarFicha(d);
-  return { lado, ...f, x: 0, z: 0, rumo: 0, vx: 0, vz: 0, ex: 0, ez: 0, raio: f.tipo === 'guardiao' ? GUARDIAO.raio : .35, passoVel: 2.5 + f.velocidade * .013,
+  return { lado, ...f, x: 0, z: 0, rumo: 0, vx: 0, vz: 0, ex: 0, ez: 0, raio: f.tipo === 'guardiao' ? GUARDIAO.raio : RAIO_FORMA[FORMAS.indexOf(f.forma)], passoVel: 2.5 + f.velocidade * .013,
     recargas: f.golpes.map(() => 0), recDesvio: 0, recInstinto: 0, querRola: 0, rolaX: 0, rolaZ: 0, querDefesa: 0, rebate: 0, recRebate: 0, esperou: 0, estado: 'livre', t: 0, total: 0, golpe: null, golpeN: 0, mandado: false, travado: false,
     alvoX: 0, alvoZ: 0, dirX: 0, dirZ: 1, imune: 0, escudo: 0, escudoPassa: 1, escudoMandado: false, lento: 0, lentoVal: 1, rapido: 0, rapidoVal: 1, queima: 0, queimaDano: 0, firme: 0,
-    ordem: null, ordemT: 0, ordemMandada: false, desvioMandado: 0, vinculo: 0, fase: 1, instinto: novoInstinto(semente),
-    treinador: f.tipo === 'visitante' || f.tipo === 'guardiao' ? novoTreinador(f.tipo, semente ^ 0x77A1) : null };
+    ordem: null, ordemT: 0, ordemMandada: false, desvioMandado: 0, vinculo: 0, evo: 0, evoT: 0, evoFalta: 0, querEvo: false, fase: 1, instinto: novoInstinto(semente),
+    treinador: ['visitante', 'guardiao', 'chefe'].includes(f.tipo) ? novoTreinador(f.tipo, semente ^ 0x77A1) : null };
 }
 
 /** centro: ponto do começo no mundo; obstaculos opcionais [{x,z,r}]; rumo: direção do jogador para o rival.
@@ -31,7 +31,7 @@ function criarLutador(d, lado, semente) {
  *    passo(l, x0, z0): corrige l.x e l.z depois de cada passo dado a partir de x0, z0;  livre(l, x, z): dá para pisar ali?
  *    parede(x, z): segura projétil?;  caminho(l, ele): null se o caminho reto serve, ou { x, z, parede } com a direção da volta. */
 export function criarLuta({ semente = 1, centro = { x: 0, z: 0 }, rumo = 0, obstaculos = [], mundo = null, espelho = false, a, b }) {
-  const luta = { v: 2, modo: 'treinador', r: semente | 0, passo: 0, tempo: 0, centro: { x: centro.x, z: centro.z }, obstaculos: obstaculos.map(o => ({ x: o.x, z: o.z, r: o.r })), lutadores: [], projeteis: [], proximo: 1, eventos: [], fim: null };
+  const luta = { v: 2, modo: 'treinador', r: semente | 0, passo: 0, tempo: 0, centro: { x: centro.x, z: centro.z }, obstaculos: obstaculos.map(o => ({ x: o.x, z: o.z, r: o.r })), lutadores: [], projeteis: [], proximo: 1, desde: 0, eventos: [], fim: null };
   const m = [(semente ^ 0x51ED27) | 0, (semente ^ 0x2C9A3B) | 0]; if (espelho) { luta.espelho = true; m.reverse(); }
   luta.lutadores = [criarLutador(a, 0, m[0]), criarLutador(b, 1, m[1])];
   const s = Math.sin(rumo), c = Math.cos(rumo);
@@ -41,25 +41,34 @@ export function criarLuta({ semente = 1, centro = { x: 0, z: 0 }, rumo = 0, obst
 /** O mundo não vai para o JSON: depois de carregar uma luta guardada, ligar de novo. */
 export const ligarMundo = (luta, mundo) => Object.defineProperty(luta, 'mundo', { value: mundo, enumerable: false, writable: true, configurable: true });
 
-const limpar = a => { const g = Number(a?.golpe) | 0; let mx = +a?.mx || 0, mz = +a?.mz || 0; const m = Math.hypot(mx, mz); if (!Number.isFinite(m)) mx = mz = 0; else if (m > 1) { mx /= m; mz /= m; } return { mx, mz, defender: !!a?.defender, segurar: !!a?.segurar, golpe: g >= 1 && g <= 4 ? g : 0, desviar: !!a?.desviar, especial: !!a?.especial, fugir: !!a?.fugir }; };
+const limpar = a => { const g = Number(a?.golpe) | 0; let mx = +a?.mx || 0, mz = +a?.mz || 0; const m = Math.hypot(mx, mz); if (!Number.isFinite(m)) mx = mz = 0; else if (m > 1) { mx /= m; mz /= m; } return { mx, mz, defender: !!a?.defender, segurar: !!a?.segurar, golpe: g >= 1 && g <= 4 ? g : 0, desviar: !!a?.desviar, especial: !!a?.especial, evoluir: !!a?.evoluir, fugir: !!a?.fugir }; };
 const emitir = (luta, tipo, l, mais) => luta.eventos.push({ tipo, lado: l.lado, x: l.x, z: l.z, ...mais });
 const terminar = (luta, vencedor, motivo) => { luta.fim = { vencedor, motivo }; luta.projeteis.length = 0; luta.eventos.push({ tipo: 'fim', vencedor, motivo }); };
 const mudar = (l, estado, t) => { l.estado = estado; l.t = l.total = t; };
 
+/** A forma seguinte nesta luta, ou null se já chegou à maior. */
+export const podeIr = l => FORMAS.indexOf(l.liberada) > FORMAS.indexOf(l.forma) ? proximaForma(l.forma) : null;
+/** As duas barras enchem brigando. A da evolução só existe para quem tem forma liberada, e some depois de usada. */
 function vincular(luta, l, quanto) {
-  if (l.tipo === 'selvagem' || l.tipo === 'guardiao' || l.vinculo >= 100) return;
+  if (l.tipo === 'jogador' && l.evo < 100 && podeIr(l)) { l.evo = Math.min(100, l.evo + quanto * EVOLUIR.enche); if (l.evo >= 100) emitir(luta, 'evoCheia', l, { forma: l.liberada }); }
+  if (l.tipo === 'selvagem' || l.tipo === 'guardiao' || l.tipo === 'chefe' || l.vinculo >= 100) return;
   l.vinculo = Math.min(100, l.vinculo + quanto);
   if (l.vinculo >= 100) emitir(luta, 'vinculoCheio', l);
 }
 const boaOrdem = (luta, l, motivo) => { emitir(luta, 'boaOrdem', l, { motivo }); vincular(luta, l, VINCULO.boaOrdem); };
 
-/** Luta comprida esquenta: depois de 35 s todo golpe vai ficando mais forte, dos dois lados. */
+/** Luta comprida esquenta: depois de 35 s (contados de novo quando um rival evolui) todo golpe vai ficando mais forte, dos dois lados. */
 const calorDe = tempo => 1 + Math.max(0, tempo - 35) * .03;
 /** O guardião bate mais forte em quem está ganhando e mais fraco em quem está perdendo: a luta fica disputada. */
 const emocao = (de, para) => de.tipo !== 'guardiao' ? 1 : Math.max(.55, Math.min(1.6, 1 + EMOCAO * (para.vida / para.vidaMax - de.vida / de.vidaMax)));
 
+const regraDe = l => EVOLUIR[l.tipo] || EVOLUIR.rival;
 function ferir(luta, l, dano) {
   l.vida = Math.max(0, l.vida - dano);
+  if (l.evoT > 0 || l.querEvo) l.vida = Math.max(1, l.vida);     // já vai evoluir
+  else if (EVOLUIR.ligado && l.tipo !== 'jogador') {
+    if (podeIr(l) && l.vida <= l.vidaMax * regraDe(l).quase) { l.vida = Math.max(1, l.vida); l.querEvo = true; } return;
+  }
   if (l.tipo === 'guardiao' && l.fase === 1 && l.vida <= l.vidaMax / 2) {
     if (l.vida <= 0) l.vida = 1;                        // a segunda fase sempre acontece
     l.fase = 2; mudar(l, 'fase', FASE); l.imune = FASE; l.golpe = null; l.ordem = null; l.queima = 0;
@@ -87,7 +96,7 @@ function acertar(luta, de, para, g, dx, dz, mandado, projetil) {
   }
   if (para.rebate > 0 && !g.semRebate) { rebater(luta, de, para, g, dx, dz, projetil); return null; }
   const defesa = para.estado === 'defesa', escudo = para.escudo > 0, abertura = guardaAberta(para), e = g.efeito, van = vantagem(de.sentimento, para.sentimento);
-  const dano = Math.max(.5, calcularDano(de, para, g) * calorDe(luta.tempo) * emocao(de, para) * entre(luta, .92, 1.08) * (abertura ? ABERTURA : 1) * (escudo ? para.escudoPassa : 1) * (defesa ? g.semRebate ? REBATER.passaArea : REBATER.passa : 1));
+  const dano = Math.max(.5, calcularDano(de, para, g) * calorDe(luta.tempo - luta.desde) * emocao(de, para) * entre(luta, .92, 1.08) * (abertura ? ABERTURA : 1) * (escudo ? para.escudoPassa : 1) * (defesa ? g.semRebate ? REBATER.passaArea : REBATER.passa : 1));
   emitir(luta, 'impacto', para, { golpe: g.id, basico: !!g.basico, especial: !!g.especial, de: de.lado, dano: Math.max(1, Math.round(dano)), forca: Math.min(1, dano / para.vidaMax * 5), px: para.x - dx * para.raio, pz: para.z - dz * para.raio, dx, dz,
     vantagem: van > 1 ? 'forte' : van < 1 ? 'fraco' : 'normal', abertura, escudo, defesa, sentimento: de.sentimento });
   if (escudo && golpeForte(g) && para.escudoMandado) { para.escudoMandado = false; boaOrdem(luta, para, 'defesa'); }
@@ -162,7 +171,7 @@ function ouvir(luta, l, ele, o) {
   }
   if (o.defender) l.querDefesa = .18;
   if (l.querDefesa > 0 && l.estado !== 'tonto' && l.estado !== 'desvio') { l.querDefesa = 0; defender(luta, l, ele, o); return; }
-  const id = o.especial && l.vinculo >= 100 ? l.sentimento + 'E' : o.golpe && l.recargas[o.golpe - 1] <= 0 ? l.golpes[o.golpe - 1] : null;
+  const id = o.especial && l.vinculo >= 100 ? especialDe(l.sentimento, l.forma) : o.golpe && l.recargas[o.golpe - 1] <= 0 ? l.golpes[o.golpe - 1] : null;
   if (!id || !GOLPES[id] || l.ordem === id && l.ordemMandada || l.mandado && l.golpe === id) return;
   l.ordem = id; l.ordemT = 1.6; l.ordemMandada = true;
   emitir(luta, 'ordem', l, { ordem: GOLPES[id].especial ? 'especial' : 'golpe', golpe: id });
@@ -238,6 +247,41 @@ function conter(luta, l, [x0, z0]) {
   luta.mundo?.passo(l, x0, z0);
 }
 
+// ---- Evoluir no meio da luta ----
+// O jogador aperta o botão com a barra cheia; o rival evolui sozinho quando está quase perdendo (ferir marca querEvo).
+/** Pedido aceito: tudo para. Quem evolui larga o que fazia. */
+function abrirEvolucao(luta, l) {
+  l.querEvo = false; if (l.estado === 'preparo') largar(luta, l);
+  l.golpe = null; l.ordem = null; l.mandado = false; l.vx = l.vz = l.ex = l.ez = 0; l.queima = 0; mudar(l, 'livre', 0);
+  l.evoFalta = l.tipo === 'jogador' ? FORMAS.indexOf(l.liberada) - FORMAS.indexOf(l.forma) : 1; l.evoT = EVOLUIR.estouro + EVOLUIR.passo * (l.evoFalta - 1) + EVOLUIR.resto;
+  emitir(luta, 'evoluindo', l, { de: l.forma, forma: podeIr(l), ate: FORMAS[FORMAS.indexOf(l.forma) + l.evoFalta], formas: l.evoFalta, dura: l.evoT });
+}
+/** Forma nova, com a força e os golpes dela. Na última da sequência, o estouro: um pouco de vida de volta e o outro jogado para trás, sem perder vida. */
+function virar(luta, l, ele) {
+  const de = l.forma, f = podeIr(l); if (!f) { l.evoFalta = 0; return; }
+  const rival = l.tipo !== 'jogador', regra = rival ? regraDe(l) : EVOLUIR, ultima = --l.evoFalta <= 0, parte = l.vida / l.vidaMax, tinha = l.golpes.length;
+  vestirForma(l, f); l.vida = Math.min(l.vidaMax, l.vidaMax * (parte + (ultima ? regra.cura : 0))); if (l.nome === nomeDe(l.especie, de)) l.nome = nomeDe(l.especie, f);
+  l.recargas = l.golpes.map((_, i) => l.recargas[i] ?? 0); l.evo = 0; l.instinto.basico = null; l.imune = Math.max(l.imune, .3);
+  const dx = ele.x - l.x, dz = ele.z - l.z, d = Math.hypot(dx, dz) || 1e-6;
+  luta.projeteis = luta.projeteis.filter(t => { if (t.de === l.lado) return true; luta.eventos.push({ tipo: 'sumiu', id: t.id, golpe: t.golpe, x: t.x, z: t.z }); return false; });
+  if (!ultima) { emitir(luta, 'evoluiu', l, { de, forma: f, ultima, falta: l.evoFalta, dx: dx / d, dz: dz / d, nome: l.nome, golpe: null }); return; }
+  ele.vx = ele.vz = 0; empurrar(ele, dx / d, dz / d, EVOLUIR.empurra);
+  if (!['fase', 'tonto', 'caido'].includes(ele.estado)) { if (ele.estado === 'preparo') largar(luta, ele); ele.golpe = null; ele.mandado = false; mudar(ele, 'recuo', .3); }
+  if (rival) { // o jogador também recupera um pouco, e o relógio do cansaço recomeça
+    const c = Math.min(ele.vidaMax - ele.vida, ele.vidaMax * regra.ajuda); ele.vida += c; if (c >= 1) emitir(luta, 'cura', ele, { cura: Math.round(c), ajuda: true }); luta.desde = luta.tempo; l.fase = Math.max(l.fase, l.tipo === 'guardiao' ? 2 : 1);
+    if (l.tipo === 'chefe') emitir(luta, 'formaVencida', l, { forma: de, falta: FORMAS.indexOf(l.liberada) - FORMAS.indexOf(f) });
+  }
+  if (l.tipo === 'guardiao') emitir(luta, 'fase', l, { fase: 2 });
+  emitir(luta, 'evoluiu', l, { de, forma: f, ultima, falta: 0, dx: dx / d, dz: dz / d, nome: l.nome, golpe: l.golpes[tinha] ?? null });
+}
+/** A luta parada: só o tempo da evolução corre, e o rival escorrega para trás depois do estouro. */
+function passoDaEvolucao(luta, ordem) {
+  for (const l of ordem) if (l.evoT > 0) { l.evoT = Math.max(0, l.evoT - DT); if (l.evoFalta > 0 && l.evoT <= EVOLUIR.resto + EVOLUIR.passo * (l.evoFalta - 1)) virar(luta, l, luta.lutadores[1 - l.lado]); }
+  for (const l of ordem) if (Math.abs(l.ex) + Math.abs(l.ez) > .01) {
+    const ele = luta.lutadores[1 - l.lado], x0 = l.x, z0 = l.z, q = Math.exp(-6 * DT); if (Math.hypot(x0 + l.ex * DT - ele.x, z0 + l.ez * DT - ele.z) < LACO.fim) { l.x += l.ex * DT; l.z += l.ez * DT; } l.ex *= q; l.ez *= q; conter(luta, l, [x0, z0]);
+  }
+}
+
 /** Avança um passo de 1/60 s. ordens = [do lado 0, do lado 1]; rival com treinador próprio ignora a sua. */
 export function avancar(luta, ordens = []) {
   luta.eventos.length = 0;
@@ -245,12 +289,16 @@ export function avancar(luta, ordens = []) {
   if (luta.passo === 0) luta.eventos.push({ tipo: 'comeco' });
   luta.passo++; luta.tempo = luta.passo * DT;
   const [p, q] = luta.lutadores, or = luta.lutadores.map((l, i) => limpar(l.treinador ? treinar(luta, i, l.treinador, DT) : l.tipo === 'jogador' ? ordens?.[i] : null));
-  for (const l of luta.lutadores) if (or[l.lado].fugir && l.tipo === 'jogador' && luta.lutadores[1 - l.lado].tipo === 'selvagem') {
+  for (const l of luta.lutadores) if (or[l.lado].fugir && l.tipo === 'jogador' && ['selvagem', 'chefe'].includes(luta.lutadores[1 - l.lado].tipo)) {
     emitir(luta, 'fugiu', l); terminar(luta, null, 'fuga'); return luta;
   }
-  const antes = luta.lutadores.map(l => [l.x, l.z]);
   // Alterna quem age primeiro, para nenhum lado levar vantagem.
-  for (const l of !!(luta.passo % 2) !== !!luta.espelho ? [p, q] : [q, p]) agir(luta, l, luta.lutadores[1 - l.lado], or[l.lado]);
+  const ordem = !!(luta.passo % 2) !== !!luta.espelho ? [p, q] : [q, p];
+  for (const l of ordem) if (or[l.lado].evoluir && l.evoT <= 0 && l.evo >= 100 && podeIr(l)) l.querEvo = true;
+  if (p.evoT <= 0 && q.evoT <= 0) { const l = ordem.find(l => l.querEvo); if (l) abrirEvolucao(luta, l); }      // os dois juntos: uma de cada vez
+  if (p.evoT > 0 || q.evoT > 0) { passoDaEvolucao(luta, ordem); return luta; }
+  const antes = luta.lutadores.map(l => [l.x, l.z]);
+  for (const l of ordem) agir(luta, l, luta.lutadores[1 - l.lado], or[l.lado]);
 
   const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1e-6, m = p.raio + q.raio;
   if (d < m && p.estado !== 'desvio' && q.estado !== 'desvio') { const s = Math.min((m - d) / 2, .1); p.x -= dx / d * s; p.z -= dz / d * s; q.x += dx / d * s; q.z += dz / d * s; }
@@ -270,11 +318,11 @@ export function avancar(luta, ordens = []) {
   if (p.vida <= 0 || q.vida <= 0) {
     const v = p.vida <= 0 && q.vida <= 0 ? (sortear(luta) < .5 !== !!luta.espelho ? 0 : 1) : p.vida <= 0 ? 1 : 0, c = luta.lutadores[1 - v];
     c.estado = 'caido'; c.golpe = null; emitir(luta, 'caiu', c); terminar(luta, v, 'vida');
-  } else if (luta.tempo >= TEMPO_LIMITE) terminar(luta, luta.espelho ? q.vida / q.vidaMax > p.vida / p.vidaMax ? 1 : 0 : p.vida / p.vidaMax > q.vida / q.vidaMax ? 0 : 1, 'tempo');   // só fugir não vence
+  } else if (luta.tempo - luta.desde >= TEMPO_LIMITE) terminar(luta, luta.espelho ? q.vida / q.vidaMax > p.vida / p.vidaMax ? 1 : 0 : p.vida / p.vidaMax > q.vida / q.vidaMax ? 0 : 1, 'tempo');   // só fugir não vence
   return luta;
 }
 
 /** O que a tela precisa de um lutador para as barras e os botões. */
-export const painel = l => ({ nome: l.nome, nivel: l.nivel, vida: Math.ceil(l.vida), vidaMax: l.vidaMax, fase: l.fase, vinculo: l.vinculo / 100,
-  especial: GOLPES[l.sentimento + 'E']?.nome ?? null, ordem: l.ordemMandada ? l.ordem : null,
+export const painel = l => ({ nome: l.nome, nivel: l.nivel, vida: Math.ceil(l.vida), vidaMax: l.vidaMax, fase: l.fase, vinculo: l.vinculo / 100, forma: l.forma, evo: l.tipo === 'jogador' && podeIr(l) && l.evoT <= 0 ? l.evo / 100 : null,
+  especial: GOLPES[especialDe(l.sentimento, l.forma)]?.nome ?? null, ordem: l.ordemMandada ? l.ordem : null,
   golpes: l.golpes.map((id, i) => ({ id, nome: GOLPES[id].nome, visual: GOLPES[id].visual, pronto: 1 - Math.min(1, l.recargas[i] / GOLPES[id].recarga) })) });

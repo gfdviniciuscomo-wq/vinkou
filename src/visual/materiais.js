@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { GRADE, CELULAS, LADO } from '../regras/terreno.js';
+import { GRADE, GRADE_ILHA, ILHA, PASSO, CELULAS, LADO } from '../regras/terreno.js';
 import { sorteio } from '../regras/ruido.js';
 import { arte, baixar } from '../carga.js';
 
 /** Valores que todos os desenhos usam ao mesmo tempo. */
 export const U = {
   uTempo: { value: 0 }, uJog: { value: new THREE.Vector3() }, uBola: { value: new THREE.Vector3() }, uAlvo: { value: new THREE.Vector3() },
-  uOnda: { value: 0 }, uCeuCinza: { value: 0 }, // Vazio: até onde a cor já voltou, em metros a partir da caverna
+  uIlha: { value: 0 }, /* quanto a câmera está na ilha do mal */ uOnda: { value: 0 }, uCeuCinza: { value: 0 }, // Vazio: até onde a cor já voltou, em metros a partir da caverna
   uArena: { value: new THREE.Vector4(0, 0, 0, 0) }, uSelv: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, -99, 0)) }, // mato baixa na roda da luta e em volta dos selvagens
   uCentro: { value: new THREE.Vector2() }, uSol: { value: new THREE.Vector3(.52, .74, .43).normalize() },
 };
@@ -25,20 +25,26 @@ export const RAMPA = rampa(.44, .72, 0), RAMPA_FOLHA = rampa(.15, .8, .16);
   U.uRuido = { value: t };
 }
 { const t = new THREE.DataTexture(GRADE, CELULAS + 1, CELULAS + 1, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; U.uAltura = { value: t }; U.uMapa = { value: null }; }
+{ const t = new THREE.DataTexture(GRADE_ILHA, ILHA.nx + 1, ILHA.nz + 1, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; U.uAlturaI = { value: t }; }
 
 export const GLSL = /* glsl */`
-uniform float uTempo; uniform vec3 uJog, uBola, uAlvo, uSol; uniform vec2 uCentro; uniform vec4 uArena; uniform vec3 uSelv[6]; uniform float uOnda, uCeuCinza; uniform sampler2D uRuido, uMapa; uniform highp sampler2D uAltura;
+uniform float uTempo; uniform vec3 uJog, uBola, uAlvo, uSol; uniform vec2 uCentro; uniform vec4 uArena; uniform vec3 uSelv[6]; uniform float uOnda, uCeuCinza, uIlha; uniform sampler2D uRuido, uMapa; uniform highp sampler2D uAltura, uAlturaI;
 float rd(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return textureLod(uRuido,(i+f+.5)/128.,0.).r; }
 float rdf(vec2 p){ return rd(p)*.55+rd(p*2.1+13.7)*.3+rd(p*4.3+5.1)*.15; }
-float alturaEm(vec2 p){ vec2 q=clamp((p+${(LADO / 2).toFixed(1)})/${(LADO / CELULAS).toFixed(4)},0.,${CELULAS - .001}); ivec2 i=ivec2(q); vec2 f=q-vec2(i);
+const vec4 IL=vec4(${ILHA.x0}.,${ILHA.z0}.,${ILHA.x0 + ILHA.larg}.,${ILHA.z0 + ILHA.comp}.);
+bool naIlha(vec2 p){ return p.y>IL.y && p.y<IL.w && p.x>IL.x && p.x<IL.z; }
+float ilhaEm(vec2 p){ return smoothstep(66.,48.,distance(p,vec2(${ILHA.x}.,${ILHA.z}.))); }
+float alturaIlha(vec2 p){ vec2 q=(p-IL.xy)/${PASSO}; ivec2 i=ivec2(q); vec2 f=q-vec2(i); float a=texelFetch(uAlturaI,i,0).r,b=texelFetch(uAlturaI,i+ivec2(1,0),0).r,c=texelFetch(uAlturaI,i+ivec2(0,1),0).r,d=texelFetch(uAlturaI,i+ivec2(1,1),0).r; return f.x+f.y<=1.? a+(b-a)*f.x+(c-a)*f.y : d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y); }
+float alturaCampo(vec2 p){ vec2 q=clamp((p+${(LADO / 2).toFixed(1)})/${(LADO / CELULAS).toFixed(4)},0.,${CELULAS - .001}); ivec2 i=ivec2(q); vec2 f=q-vec2(i);
   float a=texelFetch(uAltura,i,0).r,b=texelFetch(uAltura,i+ivec2(1,0),0).r,c=texelFetch(uAltura,i+ivec2(0,1),0).r,d=texelFetch(uAltura,i+ivec2(1,1),0).r;
   return f.x+f.y<=1.? a+(b-a)*f.x+(c-a)*f.y : d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y); }
+float alturaEm(vec2 p){ return naIlha(p)?alturaIlha(p):alturaCampo(p); }
 vec4 mapaEm(vec2 p){ return textureLod(uMapa,p/${LADO.toFixed(1)}+.5,0.); }
 vec3 corGrama(vec2 p){ float a=rdf(p*.055), b=rdf(p*.21+40.);
   vec3 c=mix(${linear(0x4c9c40)},${linear(0x7dbf4b)},smoothstep(.28,.72,a)); c=mix(c,${linear(0xb3d163)},smoothstep(.5,.85,b)*.5); return mix(c,${linear(0x3f9450)},smoothstep(.6,.25,b)*.32); }
 vec3 cinza(vec3 c){ float l=dot(c,vec3(.25,.62,.13)); return mix(vec3(l)*vec3(.86,.88,1.),c,.07)*.86; }
 // fora da vila tudo é cinza até a onda de cor passar
-vec3 vazio(vec3 c,vec3 p){ float d=distance(p.xz,vec2(-22.,-80.))+(rd(p.xz*.16)-.5)*9.; float k=smoothstep(uOnda-5.,uOnda,d)*smoothstep(35.,50.,length(p.xz)+(rd(p.xz*.12+9.)-.5)*10.); float borda=smoothstep(7.,0.,abs(d-uOnda+3.))*step(1.,uOnda)*smoothstep(330.,250.,uOnda); return mix(c,cinza(c),k)+vec3(1.,.8,.4)*borda*.55; }
+vec3 vazio(vec3 c,vec3 p){ float d=distance(p.xz,vec2(-22.,-80.))+(rd(p.xz*.16)-.5)*9.; float k=smoothstep(uOnda-5.,uOnda,d)*smoothstep(35.,50.,length(p.xz)+(rd(p.xz*.12+9.)-.5)*10.); float borda=smoothstep(7.,0.,abs(d-uOnda+3.))*step(1.,uOnda)*smoothstep(330.,250.,uOnda); float il=ilhaEm(p.xz); k*=1.-il; borda*=1.-il; c=mix(c,c*vec3(.92,.84,1.),il); c*=mix(vec3(1.),vec3(.5,.46,.78),uIlha*(1.-il)); return mix(c,cinza(c),k)+vec3(1.,.8,.4)*borda*.55; }
 // sombra das nuvens passando pelo chão
 float nuvens(vec2 p){ return mix(.76,1.,smoothstep(.36,.56,rd(p*.021-vec2(uTempo*.03,uTempo*.012))*.7+rd(p*.055-vec2(uTempo*.05,0.))*.3)); }
 // luz dos cristais nas paredes e no chão da caverna

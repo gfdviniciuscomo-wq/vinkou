@@ -35,7 +35,7 @@ export class Guardiao {
     q.set(.16 + an * .1 - rug * .5 + agr * .35 + resp * .02, s * .1 * an, 0); J.cabeca.rotation.set(-.16 - rug * .3 + agr * .4 + resp * .025 + (livre ? 0 : .1), S(t * .7) * .12 - s * .06 * an, livre ? S(t * 1.1) * .08 : S(t * 9) * .008); this.ab = sv(this.ab, Math.max(rug, p.boca || 0, livre ? .15 + .1 * resp : .12), 14, dt); J.queixo.rotation.x = this.ab * .55;
     for (const [L, k] of [['E', 1], ['D', -1]]) { const f = s * k; J['perna' + L].rotation.x = f * .5 * an; J['braco' + L].rotation.set(-f * .45 * an - .22 - bra * 1.5 - soco * 1.5, 0, k * (.12 + rug * .7 + resp * .015)); J['mao' + L].rotation.set(-.22 - Math.max(0, f) * .2 * an - bra * .4 - soco * .3, 0, 0); if (p.y < -.5) J['braco' + L].rotation.z = k * .9; }
     for (const o of this.olhos) { o.v.material.opacity = this.vz; o.v.visible = this.vz > .02; o.m.visible = this.vz < .99; const pis = p.dorme ? 1 : livre && S(t * 1.3) > .985 ? 1 : 0; o.f = sv(o.f || 0, pis, 25, dt); o.p.rotation.set((this.vz > .5 ? .55 : -.35) + o.f * 1.15, 0, o.s * (this.vz > .5 ? .42 : -.12)); o.p.material.color.set(0x1f6f75).lerp(K.set(p.dorme ? 0x7a748e : 0x2a2733), this.vz); }
-    this.obj.position.set(e.x, e.y, e.z); this.obj.rotation.y = e.rumo;
+    this.obj.position.set(e.x, e.y, e.z); this.obj.rotation.y = e.rumo; this.obj.scale.setScalar(this.mA = sv(this.mA ?? 1, this.maior ?? 1, 9, dt)); // maior: cresce ao se transformar
   }
 }
 const K = new THREE.Color();

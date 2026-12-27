@@ -1,6 +1,7 @@
 // Chamar outra pessoa para duelar, responder, e o caminho do duelo do começo ao fim. O recado vai pela sala, só para a pessoa certa.
 import * as L from '../luta/index.js';
 import { acharLugar } from '../combate.js';
+import { PONTE } from '../regras/terreno.js';
 import { som, musica } from '../som.js';
 import { MAGIA } from '../visual/magia.js';
 import { Duelo, igualar } from './duelo.js';
@@ -16,7 +17,7 @@ export class Convites {
   get h() { return this.o.h; } get ui() { return this.h.ui; }
   #diz(r, k, mais = {}) { this.o.rede?.enviar({ t: 'd', para: r.id, m: { k, ...mais } }); }
   #ficha() { return this.o.perfil(); }
-  get #livre() { const h = this.h; return h.fase === 'mundo' && !h.ocupado && !h.k.ativo && !this.o.duelo && !!h.p && !!h.vk && !this.o.rede?.lento; }
+  get #livre() { const h = this.h; return h.fase === 'mundo' && !h.ocupado && !h.k.ativo && !this.o.duelo && !!h.p && !!h.vk && !this.o.rede?.lento && !(Math.abs(h.eu.x - PONTE.x) < 2 && h.eu.z > PONTE.z0 + 2 && h.eu.z < PONTE.z1 - 1); } // no meio da ponte não há lugar para lutar
   #descanso(r, ms) { this.calma.set(r.marca || r.id, performance.now() + ms); } #calmo(r) { return (this.calma.get(r.marca || r.id) || 0) > performance.now(); }
 
   /** O que o botão de ação oferece aqui: texto, null, ou true se já foi usado. */
@@ -61,10 +62,10 @@ export class Convites {
 
   /** O duelo inteiro, dos dois lados. pr: perfil do outro. lado 0: quem convidou. */
   async duelar(r, pr, lado, cfg) {
-    const h = this.h, o = this.o, c = h.c, k = h.k, p = h.p, eb = r.b; if (!eb) { this.#diz(r, 'desiste'); return this.#soltar(); } const { nivel, forma } = igualar(p, pr), centro = { x: cfg.c[0], z: cfg.c[1] };
-    const d = new Duelo({ lado, semente: cfg.s, centro, rumo: cfg.r, eu: { especie: p.especie }, ele: { especie: pr.especie }, nivel, forma, K, enviar: (m, rapida) => o.rede?.enviar({ t: 'd', para: r.id, m, r: rapida ? 1 : 0 }, rapida) });
+    const h = this.h, o = this.o, c = h.c, k = h.k, p = h.p, eb = r.b; if (!eb) { this.#diz(r, 'desiste'); return this.#soltar(); } const { nivel, forma, liberada } = igualar(p, pr), centro = { x: cfg.c[0], z: cfg.c[1] };
+    const d = new Duelo({ lado, semente: cfg.s, centro, rumo: cfg.r, eu: { especie: p.especie }, ele: { especie: pr.especie }, nivel, forma, liberada, K, enviar: (m, rapida) => o.rede?.enviar({ t: 'd', para: r.id, m, r: rapida ? 1 : 0 }, rapida) });
     o.duelo = { r, d }; o.preparando = false; h.ocupado = true; h.ui.hud(false); h.ui.acao(null); h.ui.dica(null); c.soltarMouse(); musica('luta'); const antes = { nivel: p.nivel, parte: L.barraXp(p).parte }, igual = nivel !== p.nivel || nivel !== pr.nivel; h.camera = (cam, dt) => k.camera(cam, dt);
-    if (igual) h.ui.lugar(`Duelo justo: os dois no nível ${nivel}`); const luta = await k.comecar({ progresso: p, apelido: h.nome(), b: { tipo: 'jogador', especie: pr.especie, nivel, forma }, eb, dono: r.ent, lugar: centro, rede: { d, rumo: cfg.r + (lado ? Math.PI : 0), nome: `${L.nomeDe(pr.especie, pr.forma)} de ${r.nome}`, desistir: () => { this.#diz(r, 'desiste'); d.eu = true; } } });
+    if (igual) h.ui.lugar(`Duelo justo: os dois no nível ${nivel}`); const luta = await k.comecar({ progresso: p, apelido: h.nome(), b: { tipo: 'jogador', especie: pr.especie, nivel, forma, liberada }, eb, dono: r.ent, lugar: centro, rede: { d, rumo: cfg.r + (lado ? Math.PI : 0), nome: `${L.nomeDe(pr.especie, pr.forma)} de ${r.nome}`, desistir: () => { this.#diz(r, 'desiste'); d.eu = true; } } });
     const f = luta.fim, venceu = f.vencedor === 0; o.ultimo = { venceu, vencedor: f.vencedor, motivo: f.motivo, tempo: luta.tempo, passos: luta.passo, voltas: d.voltas, maior: d.maior, consertos: d.consertos || 0, vida: luta.lutadores.map(l => +l.vida.toFixed(2)), nivel }; this.#descanso(r, 5000);
     if (f.vencedor !== null) { const xp = this.#premio(r, venceu), avisos = L.ganharXp(p, xp); h.salvar(); await h.placar({ ganhou: venceu, antes, avisos }, venceu ? 'Você venceu o duelo!' : 'Foi um belo duelo!', venceu ? `${r.nome} lutou muito bem.` : `${r.nome} venceu desta vez. Vocês não perderam nada!`); }
     o.duelo = null; r.voltar?.(); eb.solto = false; await h.acabar({ ganhou: true }); if (f.vencedor === null) { h.ui.dica(d.eu ? 'Você saiu do duelo.' : d.desistiu ? 'O duelo acabou: a outra pessoa saiu.' : 'A ligação caiu. O duelo acabou sem vencedor.', 5); } c.magia.brilhos(h.vk.x, h.vk.y + .3, h.vk.z, MAGIA[p.especie].luz, 10, .3);

@@ -63,15 +63,16 @@ export function rota(de, ate, raio, alto, celula = .5, lado = 16) {
 }
 
 /** O mundo para criarLuta. tamanhos: [{ raio, alto }] dos dois; gente(): outros corpos parados [{ x, z, r }]. */
-export function chaoDaLuta(centro, K, tamanhos, gente = () => []) {
+export function chaoDaLuta(centro, K, tamanhos, gente = () => [], limite = 0) { // limite: metros do centro que ninguém passa (a roda dos chefes)
   const corpos = tamanhos.map(t => ({ x: NaN, y: 0, z: NaN, ...t })), conta = [0, 6], volta = [null, null];
   const X = x => centro.x + (x - centro.x) * K, Z = z => centro.z + (z - centro.z) * K;
   const passo = l => {
     const e = corpos[l.lado], x = X(l.x), z = Z(l.z), dx = x - e.x, dz = z - e.z;
     if (Math.hypot(dx, dz) < 1.2) andar(e, dx, dz, e.raio, e.alto); else { e.x = x; e.z = z; e.y = chao(x, z, altura(x, z) + .1); separar(e, e.raio, e.alto); e.y = chao(e.x, e.z, e.y); }
     for (const o of gente()) { const ax = e.x - o.x, az = e.z - o.z, d = Math.hypot(ax, az) || 1e-6, m = o.r + e.raio; if (d < m) andar(e, ax / d * (m - d), az / d * (m - d), e.raio, e.alto); }
+    if (limite) { const ax = e.x - centro.x, az = e.z - centro.z, d = Math.hypot(ax, az); if (d > limite) andar(e, ax / d * (limite - d), az / d * (limite - d), e.raio, e.alto); }
     l.x = centro.x + (e.x - centro.x) / K; l.z = centro.z + (e.z - centro.z) / K;
   };
-  return { corpos, passo, livre: (l, x, z) => { const e = corpos[l.lado]; return pisavel(X(x), Z(z), e.y, e.raio, e.alto); }, parede: (x, z) => parede(X(x), Z(z)),
+  return { corpos, passo, livre: (l, x, z) => { const e = corpos[l.lado]; return (!limite || Math.hypot(X(x) - centro.x, Z(z) - centro.z) < limite) && pisavel(X(x), Z(z), e.y, e.raio, e.alto); }, parede: (x, z) => parede(X(x), Z(z)),
     caminho: (l, ele) => { const i = l.lado, e = corpos[i], t = corpos[ele.lado]; if (conta[i]-- <= 0) { conta[i] = 12; volta[i] = rota(e, t, e.raio, e.alto, K > 1 ? .7 : .5); } return volta[i]; } };
 }

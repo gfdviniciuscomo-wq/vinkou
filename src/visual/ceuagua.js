@@ -13,6 +13,7 @@ export function criarCeu() {
       float s=max(dot(n,uSol),0.); c+=vec3(1.,.82,.5)*(pow(s,9.)*.16+pow(s,90.)*.3); c=mix(c,vec3(1.35,1.28,1.1),smoothstep(.9988,.9993,s));
       vec2 q=n.xz/(h+.18); float f=rdf(q*vec2(1.6,4.2)+vec2(uTempo*.006,0.)); c=mix(c,vec3(1.),smoothstep(.52,.86,f)*smoothstep(.1,.45,h)*.3);
       c=mix(c,cinza(c)*.96,uCeuCinza);
+      if(uIlha>.002){ vec3 e=mix(${linear(0x3a2860)},${linear(0x170d38)},smoothstep(0.,.55,h)); float w=rdf(q*vec2(1.1,2.2)+vec2(uTempo*.012,7.)); e=mix(e,${linear(0x6a3fa8)},smoothstep(.45,.8,w)*smoothstep(.02,.3,h)*.55); float lu=dot(n,normalize(vec3(-.35,.42,.84))); e+=vec3(.62,.45,.95)*pow(max(lu,0.),60.)*.45; e=mix(e,vec3(.93,.88,1.),smoothstep(.9966,.9972,lu)); e+=vec3(.8,.75,1.)*step(.985,rd(q*34.))*smoothstep(.2,.6,h)*.6; c=mix(c,e,uIlha); }
       gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
   }));
   dom.renderOrder = -10; dom.frustumCulled = false; G.add(dom);
@@ -28,7 +29,7 @@ export function criarCeu() {
   const mats = [0, 1, 2, 3].map(i => new THREE.MeshBasicMaterial({ map: nuvem(i), transparent: true, depthWrite: false, fog: false, toneMapped: false })), nuvens = new THREE.Group();
   for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283 + r() * .25, d = 760, e = .1 + r() * .3, s = 170 + r() * 170, m = new THREE.Mesh(new THREE.PlaneGeometry(1, .5), mats[i % 4]); m.position.set(Math.cos(a) * d, d * e, Math.sin(a) * d); m.scale.set(s * (r() < .5 ? -1 : 1), s, 1); m.material.side = THREE.DoubleSide; m.lookAt(0, 0, 0); m.renderOrder = -9; nuvens.add(m); }
   G.add(nuvens);
-  G.userData.tick = (dt, cam) => { const k = 1 - U.uCeuCinza.value * .2; for (const m of mats) m.color.setRGB(k, k, k * 1.02); nuvens.rotation.y += dt * .0016; G.position.set(cam.position.x, 0, cam.position.z); };
+  G.userData.tick = (dt, cam) => { const k = 1 - U.uCeuCinza.value * .2, i = U.uIlha.value; for (const m of mats) { m.color.setRGB(k * (1 - i * .68), k * (1 - i * .78), k * (1.02 - i * .5)); m.opacity = 1 - i * .35; } nuvens.rotation.y += dt * .0016; G.position.set(cam.position.x, 0, cam.position.z); };
   return G;
 }
 
@@ -38,7 +39,7 @@ export function criarAgua() {
     transparent: true, depthWrite: false, uniforms: { ...U, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) }, fog: true,
     vertexShader: GLSL + '#include <fog_pars_vertex>\nvarying vec3 p; void main(){ vec4 w=modelMatrix*vec4(position,1.); w.y+=(sin(w.x*.35+uTempo*1.1)+sin(w.z*.42+w.x*.12+uTempo*.9))*' + (lago ? '.015' : '.05') + '; p=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: GLSL + `#include <common>\n#include <fog_pars_fragment>\nvarying vec3 p; void main(){
-      float prof=max(abs(p.x),abs(p.z))<149.? ${nivel.toFixed(2)}-alturaEm(p.xz) : 8.; if(prof<-.12) discard;
+      float prof=max(abs(p.x),abs(p.z))<149.||naIlha(p.xz)? ${nivel.toFixed(2)}-alturaEm(p.xz) : 8.; if(prof<-.12) discard;
       vec2 q=p.xz; float t=uTempo; vec3 V=cameraPosition-p; float dist=length(V); V/=dist;
       float a=rdf(q*.5+vec2(t*.22,t*.13)), b=rdf(q*.85-vec2(t*.17,-t*.2)); float ex=.25; float a2=rdf(q*.5+vec2(t*.22+ex,t*.13)), b2=rdf(q*.85-vec2(t*.17,-t*.2-ex));
       float calma=1./(1.+dist*.02); vec3 n=normalize(vec3((a-a2)*1.4*calma,1.,(b-b2)*1.4*calma));

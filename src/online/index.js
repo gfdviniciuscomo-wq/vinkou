@@ -7,7 +7,8 @@ import { DE_TOQUE } from '../toque.js';
 import { RedeDireta } from './direta.js';
 import { podeLigar } from './ligacao.js';
 import { Convites } from './convites.js';
-import { ESTADO, FAZENDO, aproveitar, idValido, lerPerfil, lerPessoa, lerPosicao, nomeSorteado, nomeValido, novoId, objeto, problemaNoNome } from './mensagens.js';
+import { formaNoMundo } from '../luta/index.js';
+import { ESTADO, FAZENDO, VERSAO, aproveitar, idValido, lerPerfil, lerPessoa, lerPosicao, nomeSorteado, nomeValido, novoId, objeto, problemaNoNome } from './mensagens.js';
 export { aproveitar, nomeSorteado, nomeValido, problemaNoNome };
 
 const $ = s => document.querySelector(s), S = Math.sin, volta = d => Math.atan2(S(d), Math.cos(d)), dois = v => Math.round(v * 100) / 100;
@@ -15,7 +16,7 @@ const PASSO = 150, PASSO_LENTO = 500, FOLGA = 110, SOBRA = 7000; // ms entre pos
 /** Os testes automáticos nunca entram no mundo de verdade: VINKOU_ONLINE é false ou o nome de um mundo de teste. */
 const T = globalThis.VINKOU_ONLINE, busca = new URLSearchParams(location.search), DE_TESTE = typeof T === 'string' ? 'teste-' + T.replace(/[^a-z0-9]/g, '').slice(0, 20) : null;
 export const PODE = podeLigar() && (!!DE_TESTE || T !== false && !busca.has('teste') && !busca.has('evolucao'));
-const MUNDO = DE_TESTE || 'mundo-v1';
+const MUNDO = DE_TESTE || `mundo-v${VERSAO}`; // versões diferentes do jogo ficam em mundos separados: uma nunca vê a outra
 
 /** Outra pessoa: a criança, o Vinkou dela e as últimas posições recebidas. */
 class Remoto {
@@ -26,7 +27,7 @@ class Remoto {
   }
   get b() { return this.sim.bolinhaDe(this.ent.id); }
   mudar(q) {
-    if (q.nome) this.nome = q.nome; if (q.marca !== undefined) this.marca = q.marca; this.p = { visual: q.visual, especie: q.especie, forma: q.forma, nivel: q.nivel, estado: q.estado }; let b = this.b;
+    if (q.nome) this.nome = q.nome; if (q.marca !== undefined) this.marca = q.marca; this.p = { visual: q.visual, especie: q.especie, forma: q.forma, liberada: q.liberada, nivel: q.nivel, estado: q.estado }; let b = this.b;
     if (!q.especie) { if (b) this.sim.remover(b.id); } else if (!b) { const e = this.ent; b = this.sim.darVinkou(e.id, { especie: q.especie, forma: q.forma, x: e.x - S(e.rumo) * .9, z: e.z - Math.cos(e.rumo) * .9 }); } else { b.especie = q.especie; b.forma = q.forma; } if (this.el) this.rotulo();
   }
   rotulo() { const [n, s] = this.el.children; n.textContent = this.nome; const t = this.p.especie ? FAZENDO[this.p.estado] : ''; s.textContent = t; s.style.display = t ? '' : 'none'; this.el.classList.toggle('duelo', this.p.estado === ESTADO.duelo); }
@@ -63,7 +64,7 @@ export class Online {
     this.rede = new RedeDireta({ mundo: MUNDO, celular: DE_TOQUE, apresentar: () => ({ id: this.sessao, marca: this.marca, nome: this.g.usuario, como: this.nome || undefined, perfil: this.perfil(), p: this.posicao() }), receber: m => this.receber(m), mudou: modo => this.mudou(modo) }); this.rede.entrar();
   }
   estado() { const h = this.h; return this.duelo && h.k.ativo ? ESTADO.duelo : this.preparando ? ESTADO.duelo : h.evoluindo ? ESTADO.evolucao : h.k.ativo ? ESTADO.luta : h.ocupado ? ESTADO.conversa : this.c.menu() ? ESTADO.pausa : ESTADO.livre; }
-  perfil() { const p = this.g.progresso; return { visual: this.g.crianca || 'menino', especie: p?.especie || null, forma: p?.forma || 'bolinha', nivel: p?.nivel || 1, estado: this.estado() }; }
+  perfil() { const p = this.g.progresso; return { visual: this.g.crianca || 'menino', especie: p?.especie || null, forma: formaNoMundo(p?.forma || 'bolinha'), liberada: p?.forma || 'bolinha', nivel: p?.nivel || 1, estado: this.estado() }; }
   posicao() { const e = this.h.eu, l = [Math.round(performance.now()), dois(e.x), dois(e.y), dois(e.z), dois(e.vxr || 0), dois(e.noChao ? 0 : e.vy), dois(e.vzr || 0), dois(volta(e.rumo)), e.noChao ? 1 : 0], b = this.h.vk; if (b?.solto) l.push(dois(b.x), dois(b.z), dois(volta(b.rumo))); return l; }
 
   // ---------- o que chega ----------

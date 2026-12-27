@@ -4,6 +4,8 @@
 // (o mesmo trilho da cena, percorrido depressa) e a última transformação é a cena completa. Com uma transformação só, nada disto entra.
 // Tudo é função do tempo t (segundos da cena), o mesmo relógio que a música segue. Medidas: a forma nova sempre aparece com 0,60 m.
 import * as THREE from 'three';
+import { COLUNAS } from './visual/simbolos.js';
+import { CHEFES } from './luta/chefes.js';
 import { U, GLSL, tela } from './visual/materiais.js';
 import { altura } from './regras/terreno.js';
 import { Magia, MAGIA, F } from './visual/magia.js';
@@ -19,9 +21,9 @@ export const T = { acende: 2, golpes: [3, 4, 5], solta: .34, vira: 6.65, closes:
 const PARA = 2.03, ELO = 3, TRILHO = [[0, 4.1], [.66, 4.66], [1, 5], [1.6, 6.65], [1.98, 9.98], [2, 10], [3, 10.98]], trilho = s => { for (let i = 1; i < TRILHO.length; i++) if (s <= TRILHO[i][0]) return M.lerp(TRILHO[i - 1][1], TRILHO[i][1], (s - TRILHO[i - 1][0]) / (TRILHO[i][0] - TRILHO[i - 1][0])); return 10.98; };
 const TITULO = { super: 'Super', suprema: 'Suprema', ultra: 'Ultra' };
 // nomes provisórios das formas altas, ainda sem aprovação do dono
-const ALTAS = { coragem: { super: 'Bravorn', suprema: 'Bravantar', ultra: 'Bravalion' }, verdade: { super: 'Cristalume', suprema: 'Cristalmar', ultra: 'Cristavéris' }, amizade: { super: 'Folhardo', suprema: 'Folhaguar', ultra: 'Folhabrigo' }, forca: { super: 'Pedragor', suprema: 'Pedraserra', ultra: 'Pedramonte' }, alegria: { super: 'Rizaraio', suprema: 'Rizatrom', ultra: 'Rizafesta' } };
+const ALTAS = { coragem: { super: 'Bravorn', suprema: 'Bravantar', ultra: 'Bravalion' }, verdade: { super: 'Cristalume', suprema: 'Cristalmar', ultra: 'Cristavéris' }, amizade: { super: 'Folhardo', suprema: 'Folhaguar', ultra: 'Folhabrigo' }, forca: { super: 'Pedragor', suprema: 'Pedraserra', ultra: 'Pedramonte' }, alegria: { super: 'Rizaraio', suprema: 'Rizatrom', ultra: 'Rizafesta' }, liberdade: { super: 'Vivalísio', suprema: 'Vivendaval', ultra: 'Vivalivre' }, sonho: { super: 'Soninauta', suprema: 'Sonhaluar', ultra: 'Sonhastro' }, esperanca: { super: 'Solalvor', suprema: 'Solarcanjo', ultra: 'Solaurora' }, paz: { super: 'Nuvefloco', suprema: 'Nuvelunar', ultra: 'Nuvesereno' }, sabedoria: { super: 'Sabirujante', suprema: 'Sabigênio', ultra: 'Sabilúmen' } };
 /** Nome da forma. Enquanto as formas altas não têm nome próprio, usa o nome do Vinkou e a forma. */
-export const nomeForma = (L, id, forma) => ALTAS[id]?.[forma] ?? (TITULO[forma] ? `${L.nomeDe(id, 'filhote')} ${TITULO[forma]}` : L.nomeDe(id, forma));
+export const nomeForma = (L, id, forma) => L.CHEFES[id] ? L.nomeDe(id, forma) : ALTAS[id]?.[forma] ?? (TITULO[forma] ? `${L.nomeDe(id, 'filhote')} ${TITULO[forma]}` : L.nomeDe(id, forma));
 /** Valor entre pontos [t, v], com passagem suave. */
 const curva = (P, t) => { if (t <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (t < P[i][0]) return M.lerp(P[i - 1][1], P[i][1], M.smoothstep(t, P[i - 1][0], P[i][0])); return P.at(-1)[1]; };
 
@@ -57,6 +59,8 @@ const FORMA = {
   sonho: () => extr([...Array.from({ length: 15 }, (_, i) => { const a = .75 + i / 14 * (TAU - 1.5); return [C(a) * .62, S(a) * .62]; }), ...Array.from({ length: 13 }, (_, i) => { const a = -(.95 + i / 12 * (TAU - 1.9)); return [.26 + C(a) * .44, S(a) * .44]; })], .16, .008),
 };
 const formas = {}; const forma = id => formas[id] ??= FORMA[id]();
+/** A matéria do sentimento, para a transformação no meio da luta (evoluir-luta.js). */
+export const materia = id => CHEFES[id] ? { geo: forma(CHEFES[id].materia.de), j: { ...J[CHEFES[id].materia.de], base: undefined, cores: CHEFES[id].materia.cores } } : { geo: forma(id), j: J[id] };
 
 // ---------- desenhos de luz (GLSL) ----------
 const SAIDA = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
@@ -76,7 +80,7 @@ void main(){ float a=abs(q.x*2.-1.), h=q.y, t=uT2, f=abs(dot(normalize(n),v)), x
   x*=mix(smoothstep(.0,.65,f),.04+1.15*pow(1.-f,2.2),uCasca);
   c*=modo<.5?vec3(.80,.55,.34):vec3(1.); x*=smoothstep(-.02,.13,h+uCasca); gl_FragColor=vec4(c,1.);${SAIDA}gl_FragColor=vec4(gl_FragColor.rgb,clamp(x*uOp,0.,1.)); }`;
 const SIMBOLO = GLSL + `uniform sampler2D simb; uniform vec3 cor,luz; uniform float ind,uDes,uAceso,uAng,uOp,uAneis,uCarga; varying vec2 u;
-float sb(vec2 p){ vec2 k=p*.5+.5; if(k.x<.015||k.x>.985||k.y<.01||k.y>.99) return 0.; return textureLod(simb,vec2((ind+k.x)/10.,k.y),0.).a; }
+float sb(vec2 p){ vec2 k=p*.5+.5; if(k.x<.015||k.x>.985||k.y<.01||k.y>.99) return 0.; return textureLod(simb,vec2((ind+k.x)/${COLUNAS}.,k.y),0.).a; }
 void main(){ float r=length(u), a=atan(u.x,u.y), ca=cos(uAng), sa=sin(uAng); vec2 p=mat2(ca,-sa,sa,ca)*u; vec2 q=p/.70;
   float d=.022, s=smoothstep(.35,.65,sb(q)), e=0.; for(int i=0;i<8;i++){ float w=float(i)*.7854; e+=smoothstep(.3,.7,sb(q+vec2(cos(w),sin(w))*d)); } e/=8.; float borda=smoothstep(.0,.35,abs(e-s))+smoothstep(.05,.5,e)*(1.-s)*.6;
   float pa=atan(p.x,p.y)/6.2832+.5; float traco=smoothstep(0.,.02,uDes*1.12-pa), ponta=smoothstep(.06,.0,abs(pa-uDes*1.12))*step(uDes,.985);
