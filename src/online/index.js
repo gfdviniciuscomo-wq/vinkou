@@ -2,6 +2,7 @@
 // A rede fica em direta.js (dá para trocar por outra com entrar, sair, enviar, receber). Sem rede, o jogo é o de sempre.
 import * as THREE from 'three';
 import { chao } from '../regras/colisao.js';
+import { CONVES, noMar, novoBarco } from '../regras/barco.js';
 import { MAGIA } from '../visual/magia.js';
 import { DE_TOQUE } from '../toque.js';
 import { RedeDireta } from './direta.js';
@@ -40,10 +41,11 @@ class Remoto {
     const e = this.ent, B = this.buf; if (preso || !B.length) return; const T = performance.now() - this.off - this.passo - FOLGA; while (B.length > 2 && B[1][0] <= T) B.shift(); let [a, b] = B, q;
     if (!b || T <= a[0]) { const f = !b ? Math.min(250, Math.max(0, T - a[0])) / 1000 : 0, para = !b && T - a[0] > 250 ? 0 : 1; q = [a[1] + a[4] * f, a[2], a[3] + a[6] * f, a[4] * para, a[5], a[6] * para, a[7], a[8]]; b = a; if (!a[8]) q[1] = Math.max(chao(q[0], q[2], a[2] + .3), a[2] + a[5] * f - 8 * f * f); }
     else { // curva que respeita a velocidade nas duas pontas: o pulo sai redondo
-      const ini = Math.max(a[0], b[0] - this.passo * 2.5), h = b[0] - ini, u = Math.min(1, Math.max(0, (T - ini) / h)), s = h / 1000, u2 = u * u, u3 = u2 * u, h0 = 2 * u3 - 3 * u2 + 1, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2, d0 = (6 * u2 - 6 * u) / s, d1 = 3 * u2 - 4 * u + 1, d3 = 3 * u2 - 2 * u, longe = Math.hypot(b[1] - a[1], b[3] - a[3]) > 12;
+      const ini = Math.max(a[0], b[0] - this.passo * 2.5), h = b[0] - ini, u = Math.min(1, Math.max(0, (T - ini) / h)), s = h / 1000, u2 = u * u, u3 = u2 * u, h0 = 2 * u3 - 3 * u2 + 1, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2, d0 = (6 * u2 - 6 * u) / s, d1 = 3 * u2 - 4 * u + 1, d3 = 3 * u2 - 2 * u, longe = Math.hypot(b[1] - a[1], b[3] - a[3]) > (noMar(b[1], b[3]) ? 45 : 12); // de barco se anda bem mais entre dois avisos
       const c = (i, v) => longe ? b[i] : a[i] * h0 + a[v] * s * h1 + b[i] * h2 + b[v] * s * h3, cv = (i, v) => longe ? 0 : (a[i] - b[i]) * d0 + a[v] * d1 + b[v] * d3; q = [c(1, 4), c(2, 5), c(3, 6), cv(1, 4), cv(2, 5), cv(3, 6), a[7] + volta(b[7] - a[7]) * u, a[8] && b[8] ? 1 : 0];
     }
-    [e.x, e.y, e.z, e.vxr, e.vy, e.vzr, e.rumo] = q; e.vx = e.vxr; e.vz = e.vzr; if (this.vem) { const w = this.vem; w.t += dt / .6; if (w.t >= 1 || Math.hypot(w.x - e.x, w.z - e.z) > 8) this.vem = null; else { const k = w.t * w.t * (3 - 2 * w.t); e.x = w.x + (e.x - w.x) * k; e.z = w.z + (e.z - w.z) * k; } } if (e.noChao !== !!q[7]) { e.noChao = !!q[7]; this.sim.avisar({ tipo: e.noChao ? 'pouso' : 'pulo', id: e.id, forca: 5 }); } if (e.noChao) e.y = Math.abs(chao(e.x, e.z, e.y + .3) - e.y) < .5 ? chao(e.x, e.z, e.y + .3) : e.y;
+    [e.x, e.y, e.z, e.vxr, e.vy, e.vzr, e.rumo] = q; e.vx = e.vxr; e.vz = e.vzr; if (this.vem) { const w = this.vem; w.t += dt / .6; if (w.t >= 1 || Math.hypot(w.x - e.x, w.z - e.z) > 8) this.vem = null; else { const k = w.t * w.t * (3 - 2 * w.t); e.x = w.x + (e.x - w.x) * k; e.z = w.z + (e.z - w.z) * k; } } { const mar = noMar(e.x, e.z); if (mar !== !!e.barco) { e.barco = mar ? novoBarco() : null; if (this.b && !mar) this.b.trilha.length = 0; } if (mar) { e.y = CONVES; e.noChao = true; e.barco.v = Math.hypot(e.vxr, e.vzr); e.vy = 0; if (this.b) this.b.solto = false; return; } } // em água funda só dá para estar de barco
+    if (e.noChao !== !!q[7]) { e.noChao = !!q[7]; this.sim.avisar({ tipo: e.noChao ? 'pouso' : 'pulo', id: e.id, forca: 5 }); } if (e.noChao) e.y = Math.abs(chao(e.x, e.z, e.y + .3) - e.y) < .5 ? chao(e.x, e.z, e.y + .3) : e.y;
     const v = this.b; if (!v) return; const luta = b.length === 12; if (luta) { const w = a.length === 12 && b !== a ? Math.min(1, Math.max(0, (T - a[0]) / (b[0] - a[0]))) : 1, o = a.length === 12 ? a : b, k = v.solto ? 1 : 1 - Math.exp(-8 * dt); v.x += (o[9] + (b[9] - o[9]) * w - v.x) * k; v.z += (o[10] + (b[10] - o[10]) * w - v.z) * k; v.y = chao(v.x, v.z, Math.max(v.y, e.y) + .3); v.rumo += volta(o[11] + volta(b[11] - o[11]) * w - v.rumo) * .3; v.vy = 0; v.noChao = true; v.solto = true; } else if (v.solto) { v.solto = false; v.trilha.length = 0; } v.naHora = v.solto;
   }
   /** Depois do duelo: volta para onde ele está de verdade, deslizando. */

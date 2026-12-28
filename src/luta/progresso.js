@@ -1,6 +1,6 @@
 // Níveis, experiência, encontros e o que vai para o arquivo salvo.
 import { ESPECIES, FORMAS, NIVEL_FORMA, NIVEL_MAXIMO, NIVEL_GOLPE, ZONAS, GOLPES, NOME_GUARDIAO, formaPorNivel, golpesDe, nomeDe, proximaForma } from './dados.js';
-import { CHEFES, IDS_CHEFES } from './chefes.js';
+import { ATE_CHEFE, CHEFES, FORCA_CHEFE, IDS_CHEFES } from './chefes.js';
 import { sortear } from './acaso.js';
 
 export const VERSAO = 1;
@@ -43,15 +43,14 @@ export function evoluir(p) {
   return { tipo: 'evoluiu', nome: nomeDe(p.especie, p.forma), golpe, nomeGolpe: golpe && GOLPES[golpe].nome };
 }
 /** Chefe: cada forma vencida (evento 'formaVencida') já dá experiência na hora, e ela fica mesmo que ele perca depois. */
-export const FORMA_VENCIDA = .6;
-export const vencerForma = (p, rival) => ganharXp(p, Math.round(xpDoRival(rival.nivel) * FORMA_VENCIDA * peso(rival.nivel, p.nivel)));
-/** Aplica o fim da luta (uma vez só). Perder dá um pouco de experiência e nunca tira nada. */
-export function aplicarResultado(p, luta, lado = 0) {
+export const vencerForma = (p, rival) => ganharXp(p, Math.round(xpDoRival(rival.nivel) * (FORCA_CHEFE[ATE_CHEFE[rival.especie]]?.xp ?? .6) * peso(rival.nivel, p.nivel)));
+/** Aplica o fim da luta (uma vez só). Perder dá um pouco de experiência e nunca tira nada. parte: quanto da experiência vale (onde há missões, a luta solta dá pouca: SOLTA em regras/missoes.js). */
+export function aplicarResultado(p, luta, lado = 0, parte = 1) {
   const f = luta.fim; if (!f || f.vencedor === null) return [];
   const rival = luta.lutadores[1 - lado], venceu = f.vencedor === lado, avisos = [];
   const repetido = rival.tipo === 'guardiao' && p.guardioes.caverna;
   const novo = venceu && rival.tipo === 'chefe' && !!CHEFES[rival.especie] && !p.chefes.includes(rival.especie);
-  const xp = xpDoRival(rival.nivel) * (repetido ? 1.5 : novo ? PRIMEIRA : PREMIO[rival.tipo] || 1) * (venceu ? 1 : PERDEU) * peso(rival.nivel, p.nivel);
+  const xp = xpDoRival(rival.nivel) * (repetido ? 1.5 : novo ? PRIMEIRA : PREMIO[rival.tipo] || 1) * (venceu ? 1 : PERDEU) * peso(rival.nivel, p.nivel) * parte;
   if (venceu) p.vitorias++; else { p.derrotas++; avisos.push({ tipo: 'voltarPraca' }); }
   if (venceu && rival.tipo === 'guardiao' && !repetido) { p.guardioes.caverna = true; avisos.push({ tipo: 'guardiaoSalvo', nome: NOME_GUARDIAO }); }
   if (novo) { p.chefes.push(rival.especie); avisos.push({ tipo: 'chefeVencido', nome: rival.nome, chefe: rival.especie }); }
@@ -70,7 +69,9 @@ export function sortearVisitante(nivelJogador, semente) {
 }
 export const criarGuardiao = () => ({ tipo: 'guardiao', especie: 'forca' });
 /** O chefe entra bebê e pode ir até a Ultra, qualquer que seja a forma do jogador. */
-export const criarChefe = id => ({ tipo: 'chefe', especie: id, nivel: CHEFES[id].nivel, liberada: 'ultra' });
+export const criarChefe = id => ({ tipo: 'chefe', especie: id, nivel: CHEFES[id].nivel, liberada: ATE_CHEFE[id] });
+/** Quantas formas o chefe tem na luta, contando a bolinha. */
+export const formasDoChefe = id => FORMAS.indexOf(ATE_CHEFE[id]) + 1;
 /** Muito mais forte que o jogador? Conta também para os outros rivais da ilha. */
 export const perigoso = (nivelRival, p) => nivelRival > p.nivel + 3;
 export const zonaIdeal = nivel => ZONAS.reduce((a, z) => Math.abs((z.min + z.max) / 2 - nivel) < Math.abs((a.min + a.max) / 2 - nivel) ? z : a).id;

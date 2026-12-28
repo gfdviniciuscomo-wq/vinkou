@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GRADE, CELULAS, LADO, PASSO, MEIO, altura, distCaminho, distClareira, LAGO, TREINO, CAVERNA, NIVEL_LAGO } from '../regras/terreno.js';
-import { ARVORES, PEDRAS, MOITAS, CASAS, matoAlto, BONECOS, TOCOS } from '../regras/mundo.js';
+import { ARVORES, PEDRAS, MOITAS, CASAS, matoAlto, BONECOS, TOCOS, CANTOS, PASTO, pisado } from '../regras/mundo.js';
 import { suave } from '../regras/ruido.js';
 import { U, remendar, linear, RELEVO } from './materiais.js';
 
@@ -20,10 +20,11 @@ function pintarMapa() {
     const x = (i + .5) * q - MEIO, z = (j + .5) * q - MEIO, k = j * n + i, y = altura(x, z), r = Math.hypot(x, z);
     if (r > 150) { d[k * 4 + 3] = 255; continue; }
     const dc = distCaminho(x, z), dt = Math.hypot(x - TREINO.x, z - TREINO.z), cav = Math.abs(x - CAVERNA.x) < CAVERNA.meia + 1.2 && z < CAVERNA.boca + 4 && z > CAVERNA.fundo - 2;
-    let cam = Math.max(suave(2.0, .9, dc), suave(19, 15.5, r), suave(10.4, 8.4, dt), cav ? 1 : 0);
+    let cam = Math.max(suave(2.0, .9, dc), suave(19, 15.5, r), suave(10.4, 8.4, dt), cav ? 1 : 0, pisado(x, z) * .72);
     const cl = distClareira(x, z); cam = Math.max(cam, .3 * suave(.5, -4, cl));
     const alto = y > 1.5 && y < 9 ? matoAlto(x, z) : 0;
-    let gr = suave(1.25, 1.8, y) * suave(.55, .2, cam) * (alto > .3 ? .5 : 1);
+    let gr = suave(1.25, 1.8, y) * suave(.55, .2, cam) * (alto > .3 ? .5 : 1); if (alto < .3 && Math.hypot(x - PASTO.x, z - PASTO.z) < PASTO.r) gr *= .42; // capim baixo, comido pelas ovelhas
+
     if (Math.hypot(x - LAGO.x, z - LAGO.z) < 38) gr *= suave(NIVEL_LAGO + .1, NIVEL_LAGO + .4, y);
     const e = .8, ing = Math.hypot(altura(x + e, z) - altura(x - e, z), altura(x, z + e) - altura(x, z - e)) / (2 * e); gr *= suave(1.05, .75, ing);
     for (const c of CASAS) { const dx = x - c.x, dz = z - c.z, C = Math.cos(c.rot), S = Math.sin(c.rot); if (Math.abs(dx * C - dz * S) < c.w / 2 + .15 && Math.abs(dx * S + dz * C) < c.d / 2 + .15) gr = 0; }
@@ -47,7 +48,7 @@ export function criarTerreno() {
     chave: 'terreno', cabFrag: RELEVO + 'float rochaV=0., pedraV=0.;\n', frag: {
       normal_fragment_maps: 'if(rochaV>.01) normal=normalize(mix(normal,(viewMatrix*vec4(relevo(inverseTransformDirection(normal,viewMatrix),vPosM,pedraV,.42),0.)).xyz,rochaV));',
       color_fragment: `
-      vec2 p=vPosM.xz; vec4 mp=mapaEm(p); float y=vPosM.y, n1=rdf(p*.35), n2=rdf(p*1.7+9.);
+      vec2 p=vPosM.xz; vec4 mp=mapaEm(p); float y=vPosM.y+uFundo, n1=rdf(p*.35), n2=rdf(p*1.7+9.);
       vec3 nM=normalize(inverseTransformDirection(normalize(vNormal),viewMatrix));
       vec3 c=corGrama(p); c*=.93+.14*n2;
       vec3 areia=mix(${linear(0xf0d59a)},${linear(0xfbeabb)},n1)*(.95+.09*n2);

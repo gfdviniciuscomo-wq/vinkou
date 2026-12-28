@@ -59,8 +59,10 @@ function base(x, z) {
   return y;
 }
 for (const c of CLAREIRAS) c.y = base(c.x, c.z);
+/** O chão do pasto da Dona Cida (regras/mundo.js, PASTO): sobe um pouco, para ficar seco e fora do lago. */
+export const CHAO_PASTO = { x: 44, z: 12, r: 13.5 };
 function formula(x, z) {
-  let y = base(x, z);
+  let y = base(x, z); { const k = suave(CHAO_PASTO.r + 5.5, CHAO_PASTO.r + .5, Math.hypot(x - CHAO_PASTO.x, z - CHAO_PASTO.z)); if (k > 0) y += k * Math.max(0, 1.84 + y * .4 - y); }
   for (const c of CLAREIRAS) { const d = Math.hypot(x - c.x, z - c.z); if (d < 14) y = mistura(y, c.y, suave(14, c.raio, d)); }
   return y;
 }
@@ -69,28 +71,46 @@ const N = CELULAS + 1;
 export const GRADE = new Float32Array(N * N);
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) GRADE[j * N + i] = formula(i * PASSO - MEIO, j * PASSO - MEIO);
 
+// ---------- o mar, as ilhas e os cais ----------
+/** Quanto a Ilha Sombria foi levada mar adentro. A forma dela é calculada como se não tivesse saído do lugar: mudar só aqui muda tudo junto (números inteiros). */
+export const LONGE = { x: 0, z: 600 };
+/** Até onde o barco navega, para todos os lados. A rede usa os mesmos limites. */
+export const MAR = { x0: -900, x1: 900, z0: -900, z1: 1500 };
+/** As terras do mundo. Ilha nova: mais um item aqui, com a grade de alturas dela logo abaixo.
+ *  some: distância do centro em que ela começa a descer atrás do horizonte, e em que já sumiu (só então deixa de ser desenhada). alto: o quanto desce, em metros.
+ *  cais: x e z do começo, em terra; rot: para que lado do mar ele vai (0 = sul); comp, larg (metade) e y do tablado; lado: de que lado o barco para. preco: moedas da ida. */
+export const TERRAS = [
+  { id: 'campo', nome: 'Praia da Vila', x: 0, z: 0, some: [300, 392], alto: 52, cais: { x: 8, z: 111.4, rot: 0, comp: 23, larg: 1.5, y: 1.25, lado: 1 } },
+  { id: 'sombria', nome: 'Ilha Sombria', x: 8 + LONGE.x, z: 194 + LONGE.z, some: [250, 380], alto: 28, preco: 300, cais: { x: 8 + LONGE.x, z: 152.4 + LONGE.z, rot: Math.PI, comp: 14.4, larg: 1.4, y: 1.25, lado: -1 } },
+];
+for (const t of TERRAS) { const c = t.cais, s = Math.sin(c.rot), k = Math.cos(c.rot), p = (l, f) => ({ x: c.x + s * f + k * l, z: c.z + k * f - s * l }); c.terra = t; c.vaga = { ...p(c.lado * (c.larg + 1.45), c.comp - 3), rumo: c.rot }; c.pessoa = { ...p(c.lado * .5, c.comp - 3), rumo: c.rot + Math.PI }; c.entrada = p(0, -1.5); }
+export const terraDe = id => TERRAS.find(t => t.id === id);
+/** A terra mais perto deste ponto. */
+export const terraPerto = (x, z) => TERRAS.reduce((m, t) => Math.hypot(x - t.x, z - t.z) < Math.hypot(x - m.x, z - m.z) ? t : m);
+/** O cais debaixo deste ponto (com folga em volta), ou null. */
+export const caisEm = (x, z, folga = 0) => { for (const { cais: c } of TERRAS) { const dx = x - c.x, dz = z - c.z, s = Math.sin(c.rot), k = Math.cos(c.rot), f = dx * s + dz * k; if (f > -.2 - folga && f < c.comp + folga && Math.abs(dx * k - dz * s) < c.larg + folga) return c; } return null; };
+
 // ---------- ilha do mal ----------
-// Fica no mar ao sul da praia, com uma grade de alturas só dela: o resto do mundo não muda em nada.
-export const ILHA = { x: 8, z: 194, raio: 45, x0: -52, z0: 140, larg: 120, comp: 110, nx: 96, nz: 88 };
-/** A ponte vai da praia (z0) até a ilha (z1). larg: metade da largura. */
-export const PONTE = { x: 8, z0: 110, z1: 151, larg: 1.5 };
-export const CHEGADA = { x: 8, z: 155.5, raio: 5, y: 1.7 };
+// Tem uma grade de alturas só dela: o resto do mundo não muda em nada.
+export const ILHA = { x: 8 + LONGE.x, z: 194 + LONGE.z, raio: 45, x0: -52 + LONGE.x, z0: 140 + LONGE.z, larg: 120, comp: 110, nx: 96, nz: 88 };
+const la = (x, z) => [x + LONGE.x, z + LONGE.z];
+export const CHEGADA = { x: 8 + LONGE.x, z: 155.5 + LONGE.z, raio: 5, y: 1.7 };
 /** Onde fica a roda de cada chefe (o resto dele está em luta/chefes.js). */
-export const ARENAS = [{ id: 'medo', x: -17, z: 182, raio: 8.5, y: 2.5 }, { id: 'raiva', x: 34, z: 193, raio: 8.5, y: 3.3 }, { id: 'pesadelo', x: 7, z: 221, raio: 8.5, y: 4.8 }];
-export const TRILHAS = [[[8, 148], [8, 163], [6, 171], [-3, 176], [-11, 180]], [[6, 171], [14, 178], [22, 186], [29, 191]], [[6, 171], [9, 186], [6, 200], [7, 215]]];
+export const ARENAS = [{ id: 'medo', x: -17, z: 182, raio: 8.5, y: 2.5 }, { id: 'raiva', x: 34, z: 193, raio: 8.5, y: 3.3 }, { id: 'pesadelo', x: 7, z: 221, raio: 8.5, y: 4.8 }].map(a => ({ ...a, x: a.x + LONGE.x, z: a.z + LONGE.z }));
+export const TRILHAS = [[[8, 148], [8, 163], [6, 171], [-3, 176], [-11, 180]], [[6, 171], [14, 178], [22, 186], [29, 191]], [[6, 171], [9, 186], [6, 200], [7, 215]]].map(c => c.map(([x, z]) => la(x, z)));
 export const distTrilha = (x, z) => { let d = 99; for (const c of TRILHAS) for (let i = 0; i < c.length - 1; i++) d = Math.min(d, segmento(x, z, c[i], c[i + 1])); return d; };
 export const distArena = (x, z) => ARENAS.reduce((m, c) => Math.min(m, Math.hypot(x - c.x, z - c.z) - c.raio), 99);
 export const naIlha = (x, z) => z > ILHA.z0 && z < ILHA.z0 + ILHA.comp && x > ILHA.x0 && x < ILHA.x0 + ILHA.larg;
 function soloDaIlha(x, z) {
-  const dx = x - ILHA.x, dz = z - ILHA.z, d = Math.hypot(dx, dz) + (ruido(x / 13 + 70, z / 13 + 21) - .5) * 10; let y = mistura(1.9, -8, suave(37, 52, d));
-  const terra = suave(43, 32, d), tri = distTrilha(x, z); y += terra * (fractal(x / 24 + 31, z / 24 + 5, 3) - .3) * 5; y = Math.max(y, terra * 1.3 + (1 - terra) * y);
+  const dx = x - ILHA.x, dz = z - ILHA.z, X = x - LONGE.x, Z = z - LONGE.z /* no lugar antigo, para o sorteio do relevo não mudar */, d = Math.hypot(dx, dz) + (ruido(X / 13 + 70, Z / 13 + 21) - .5) * 10; let y = mistura(1.9, -8, suave(37, 52, d));
+  const terra = suave(43, 32, d), tri = distTrilha(x, z); y += terra * (fractal(X / 24 + 31, Z / 24 + 5, 3) - .3) * 5; y = Math.max(y, terra * 1.3 + (1 - terra) * y);
   // dentes de pedra na beira do mar, menos na chegada
-  const serra = suave(26, 35, d) * suave(47, 40, d) * suave(20, 34, Math.hypot(x - 8, z - 152)) * suave(.42, .62, ruido(x / 8 + 11, z / 8 + 90)); y += serra * (6 + fractal(x / 5, z / 5 + 7, 2) * 9) * suave(4, 8, tri);
+  const serra = suave(26, 35, d) * suave(47, 40, d) * suave(20, 34, Math.hypot(X - 8, Z - 152)) * suave(.42, .62, ruido(X / 8 + 11, Z / 8 + 90)); y += serra * (6 + fractal(X / 5, Z / 5 + 7, 2) * 9) * suave(4, 8, tri);
   for (const a of ARENAS) y = mistura(y, a.y, suave(a.raio + 6, a.raio + .5, Math.hypot(x - a.x, z - a.z)));
   y = mistura(y, CHEGADA.y, suave(9, 5, Math.hypot(x - CHEGADA.x, z - CHEGADA.z))); if (tri < 5) y = mistura(y, trilhaY(x, z), suave(5, 2, tri)); return y;
 }
 /** Altura do caminho: sobe devagar entre a chegada e as arenas. */
-function trilhaY(x, z) { let s = 0, w = 0; for (const p of [{ ...CHEGADA, raio: 0 }, ...ARENAS, { x: 6, z: 171, y: 2.1 }, { x: 8, z: 148, y: .5 }]) { const k = 1 / (Math.hypot(x - p.x, z - p.z) ** 3 + 1); s += p.y * k; w += k; } return s / w; }
+function trilhaY(x, z) { let s = 0, w = 0; for (const p of [{ ...CHEGADA, raio: 0 }, ...ARENAS, { x: 6 + LONGE.x, z: 171 + LONGE.z, y: 2.1 }, { x: 8 + LONGE.x, z: 148 + LONGE.z, y: .5 }]) { const k = 1 / (Math.hypot(x - p.x, z - p.z) ** 3 + 1); s += p.y * k; w += k; } return s / w; }
 const IN = ILHA.nx + 1; export const GRADE_ILHA = new Float32Array(IN * (ILHA.nz + 1));
 for (let j = 0; j <= ILHA.nz; j++) for (let i = 0; i <= ILHA.nx; i++) GRADE_ILHA[j * IN + i] = soloDaIlha(ILHA.x0 + i * PASSO, ILHA.z0 + j * PASSO);
 

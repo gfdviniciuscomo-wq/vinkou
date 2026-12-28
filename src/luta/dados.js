@@ -210,7 +210,7 @@ export function atributos(especie, nivel, forma = 'bolinha') {
   return { vida: r(b.vida * .6 * g), ataque: r(b.ataque * .2 * g), defesa: r(b.defesa * .2 * g), poder: r(b.poder * .2 * g), velocidade: b.velocidade };
 }
 
-export const GUARDIAO = { nivel: 16, sentimento: 'vazio', vida: 140, ataque: 100, defesa: 105, poder: 100, velocidade: 88, raio: .6, golpes: ['vazio1', 'vazio2', 'vazio3', 'vazio4'] };
+export const GUARDIAO = { nivel: 18, sentimento: 'vazio', vida: 140, ataque: 100, defesa: 105, poder: 100, velocidade: 88, raio: .6, golpes: ['vazio1', 'vazio2', 'vazio3', 'vazio4'] };
 
 // Níveis por zona; o mundo decide onde cada uma fica.
 export const ZONAS = [

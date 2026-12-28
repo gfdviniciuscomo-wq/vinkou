@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sorteio } from '../regras/ruido.js';
 import { NIVEL_LAGO, LAGO } from '../regras/terreno.js';
-import { U, GLSL, linear, tela, remendar } from './materiais.js';
+import { U, GLSL, linear, tela } from './materiais.js';
 
 export const NEVOA = 0xbfe3f2;
 export function criarCeu() {
@@ -37,9 +37,9 @@ export function criarAgua() {
   const G = new THREE.Group();
   const mat = (nivel, lago) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { ...U, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) }, fog: true,
-    vertexShader: GLSL + '#include <fog_pars_vertex>\nvarying vec3 p; void main(){ vec4 w=modelMatrix*vec4(position,1.); w.y+=(sin(w.x*.35+uTempo*1.1)+sin(w.z*.42+w.x*.12+uTempo*.9))*' + (lago ? '.015' : '.05') + '; p=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+    vertexShader: GLSL + '#include <fog_pars_vertex>\nvarying vec3 p; void main(){ vec4 w=modelMatrix*vec4(position,1.); w.y+=(sin(w.x*.35+uTempo*1.1)+sin(w.z*.42+w.x*.12+uTempo*.9))*' + (lago ? '.015' : '.05*smoothstep(158.,135.,max(abs(position.x),abs(position.z)))') + '; p=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: GLSL + `#include <common>\n#include <fog_pars_fragment>\nvarying vec3 p; void main(){
-      float prof=max(abs(p.x),abs(p.z))<149.||naIlha(p.xz)? ${nivel.toFixed(2)}-alturaEm(p.xz) : 8.; if(prof<-.12) discard;
+      float prof=max(abs(p.x),abs(p.z))<149.||naIlha(p.xz)? ${nivel.toFixed(2)}-alturaEm(p.xz)+uFundo : 8.; if(prof<-.12) discard;
       vec2 q=p.xz; float t=uTempo; vec3 V=cameraPosition-p; float dist=length(V); V/=dist;
       float a=rdf(q*.5+vec2(t*.22,t*.13)), b=rdf(q*.85-vec2(t*.17,-t*.2)); float ex=.25; float a2=rdf(q*.5+vec2(t*.22+ex,t*.13)), b2=rdf(q*.85-vec2(t*.17,-t*.2-ex));
       float calma=1./(1.+dist*.02); vec3 n=normalize(vec3((a-a2)*1.4*calma,1.,(b-b2)*1.4*calma));
@@ -55,17 +55,15 @@ export function criarAgua() {
       vec2 jd=q-uJog.xz; float jr=length(jd); float mol=step(uJog.y,${nivel.toFixed(2)}-.04)*smoothstep(.8,.86,sin(jr*9.-t*7.)*.5+.5)*smoothstep(1.7,.35,jr); esp=max(esp,mol*.7);
       c=mix(c,vec3(1.),clamp(esp,0.,1.));
       c=vazio(c,p);
-      float al=clamp(smoothstep(-.04,.9,prof)*.66+.2+fr*.4,0.,.95); al=max(al,esp); al*=smoothstep(-.12,.02,prof);
+      float al=clamp(smoothstep(-.04,.9,prof)*.66+.2+fr*.4,0.,.95); al=max(al,max(esp,smoothstep(3.5,6.5,prof))); al*=smoothstep(-.12,.02,prof);
       gl_FragColor=vec4(c,al);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}`,
   });
   const mar = new THREE.Mesh(new THREE.CircleGeometry(880, 96).rotateX(-Math.PI / 2), mat(0, false)); mar.position.y = 0;
   const perto = new THREE.PlaneGeometry(320, 320, 90, 90).rotateX(-Math.PI / 2);
-  // mar longe = coroa; mar perto = malha com ondas
-  const anel = new THREE.RingGeometry(159, 880, 72, 1).rotateX(-Math.PI / 2); mar.geometry = anel; const m2 = new THREE.Mesh(perto, mar.material);
+  // mar longe = coroa com um furo quadrado; mar perto = malha com ondas, no furo. Os dois andam com a câmera, em passos inteiros da malha
+  const anel = new THREE.RingGeometry(160, 880, 72, 1), P = anel.attributes.position; for (let i = 0; i <= 72; i++) { const k = 160 / Math.max(Math.abs(P.getX(i)), Math.abs(P.getY(i))); P.setXY(i, P.getX(i) * k, P.getY(i) * k); } anel.rotateX(-Math.PI / 2); mar.geometry = anel; const m2 = new THREE.Mesh(perto, mar.material);
   const lago = new THREE.Mesh(new THREE.CircleGeometry(36, 40).rotateX(-Math.PI / 2), mat(NIVEL_LAGO, true)); lago.position.set(LAGO.x, NIVEL_LAGO, LAGO.z);
-  mar.renderOrder = m2.renderOrder = 1; lago.renderOrder = 2; mar.frustumCulled = m2.frustumCulled = false; G.add(mar, m2, lago);
-  // ilhas ao longe, só para dar vontade de explorar
-  const r = sorteio(12), im = remendar(new THREE.MeshLambertMaterial({ color: 0x7fb98a }), { chave: 'ilha' });
-  for (const [a, d, s] of [[.7, 560, 60], [1.05, 640, 40], [2.5, 600, 75], [-.35, 620, 52], [3.35, 580, 38]]) for (let k = 0; k < 4; k++) { const g = new THREE.SphereGeometry(1, 18, 9, 0, 6.3, 0, 1.6), m = new THREE.Mesh(g, im); m.position.set(Math.cos(a) * d + (r() - .5) * s * 1.6, -3, Math.sin(a) * d + (r() - .5) * s * 1.6); m.scale.set(s * (.5 + r() * .5), s * (.25 + r() * .5), s * (.5 + r() * .5)); G.add(m); }
+  mar.renderOrder = m2.renderOrder = 1; lago.renderOrder = 2; mar.frustumCulled = m2.frustumCulled = false; G.add(mar, m2);
+  const U4 = 320 / 90; G.userData = { lago, tick: cam => { G.position.set(Math.round(cam.position.x / U4) * U4, 0, Math.round(cam.position.z / U4) * U4); } };
   return G;
 }

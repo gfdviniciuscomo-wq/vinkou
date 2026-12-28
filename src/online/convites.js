@@ -1,11 +1,11 @@
 // Chamar outra pessoa para duelar, responder, e o caminho do duelo do começo ao fim. O recado vai pela sala, só para a pessoa certa.
 import * as L from '../luta/index.js';
 import { acharLugar } from '../combate.js';
-import { PONTE } from '../regras/terreno.js';
+import { caisEm } from '../regras/terreno.js';
 import { som, musica } from '../som.js';
 import { MAGIA } from '../visual/magia.js';
 import { Duelo, igualar } from './duelo.js';
-import { ESTADO, inteiro, lerPerfil, novoId, idValido, num, objeto } from './mensagens.js';
+import { ESTADO, inteiro, lerPerfil, lugar as noMundo, novoId, idValido, num, objeto } from './mensagens.js';
 
 const $ = s => document.querySelector(s), S = Math.sin, PERTO = 3.2, VALE = 15000, K = .62;
 const PREMIO = .6, PERDEU = .18; // parte da experiência de vencer um selvagem do meu nível
@@ -17,13 +17,13 @@ export class Convites {
   get h() { return this.o.h; } get ui() { return this.h.ui; }
   #diz(r, k, mais = {}) { this.o.rede?.enviar({ t: 'd', para: r.id, m: { k, ...mais } }); }
   #ficha() { return this.o.perfil(); }
-  get #livre() { const h = this.h; return h.fase === 'mundo' && !h.ocupado && !h.k.ativo && !this.o.duelo && !!h.p && !!h.vk && !this.o.rede?.lento && !(Math.abs(h.eu.x - PONTE.x) < 2 && h.eu.z > PONTE.z0 + 2 && h.eu.z < PONTE.z1 - 1); } // no meio da ponte não há lugar para lutar
+  get #livre() { const h = this.h; return h.fase === 'mundo' && !h.ocupado && !h.k.ativo && !this.o.duelo && !!h.p && !!h.vk && !this.o.rede?.lento && !h.eu.barco && !(caisEm(h.eu.x, h.eu.z) && h.eu.y > 1); } // no mar e no meio do cais não há lugar para lutar
   #descanso(r, ms) { this.calma.set(r.marca || r.id, performance.now() + ms); } #calmo(r) { return (this.calma.get(r.marca || r.id) || 0) > performance.now(); }
 
   /** O que o botão de ação oferece aqui: texto, null, ou true se já foi usado. */
   acao(i) {
     if (this.meu) { const r = this.meu.r; return i.luta.fugir ? (this.cancelar(), true) : `Esperando ${r.nome}...`; } if (!this.#livre || !this.o.ativo) return null; const e = this.h.eu; let a = null, m = PERTO;
-    for (const r of this.o.outros.values()) { const d = Math.hypot(r.ent.x - e.x, r.ent.z - e.z); if (d < m && r.ate === Infinity && Math.abs(r.ent.y - e.y) < 1.5) { m = d; a = r; } } if (!a) return null; const n = a.nome;
+    for (const r of this.o.outros.values()) { const d = Math.hypot(r.ent.x - e.x, r.ent.z - e.z); if (d < m && r.ate === Infinity && !r.ent.barco && Math.abs(r.ent.y - e.y) < 1.5) { m = d; a = r; } } if (!a) return null; const n = a.nome;
     if (!a.p.especie) return `${n} ainda não tem um Vinkou`; if (a.lento) return `A ligação de ${n} está fraca para duelar`; if (a.p.estado !== ESTADO.livre) return null; if (this.#calmo(a)) return `Espere um pouco para chamar ${n}`; if (!i.agir) return `Duelar com ${n}`; this.convidar(a); return true;
   }
   convidar(r) { this.meu = { r, q: novoId(8), t: performance.now() }; this.#diz(r, 'convite', { q: this.meu.q, p: this.#ficha() }); som('abre'); this.o.aviso(`Convite enviado para ${r.nome}.`); this.h.des(this.h.eu)?.gesto('chamar'); }
@@ -51,7 +51,7 @@ export class Convites {
     else if (m.k === 'aceita' && nosso) {
       const p = lerPerfil(m.p); this.meu = null; if (!p?.especie || !this.#livre) { this.#diz(r, 'cancela', { q: m.q }); return; } const e = this.h.eu, x = (e.x + r.ent.x) / 2, z = (e.z + r.ent.z) / 2, c = acharLugar(x, z, 2.6), a = v => Math.round(v * 100) / 100, cfg = { c: [a(c.x), a(c.z)], r: a(Math.atan2(r.ent.x - e.x, r.ent.z - e.z)), s: Math.random() * 1e9 | 0 };
       this.#diz(r, 'comeca', { q: m.q, ...cfg }); this.duelar(r, p, 0, cfg);
-    } else if (m.k === 'comeca' && this.aceito?.r === r && this.aceito.q === m.q) { const e = this.h.eu, p = this.aceito.p; if (!Array.isArray(m.c) || !num(m.c[0], -160, 160) || !num(m.c[1], -160, 160) || Math.hypot(m.c[0] - e.x, m.c[1] - e.z) > 30 || !num(m.r, -7, 7) || !inteiro(m.s, 0, 1e9)) { this.#diz(r, 'desiste'); return this.#soltar(); } this.aceito = null; this.duelar(r, p, 1, m); }
+    } else if (m.k === 'comeca' && this.aceito?.r === r && this.aceito.q === m.q) { const e = this.h.eu, p = this.aceito.p; if (!Array.isArray(m.c) || !noMundo(m.c[0], m.c[1]) || Math.hypot(m.c[0] - e.x, m.c[1] - e.z) > 30 || !num(m.r, -7, 7) || !inteiro(m.s, 0, 1e9)) { this.#diz(r, 'desiste'); return this.#soltar(); } this.aceito = null; this.duelar(r, p, 1, m); }
   }
   /** Tempo dos convites, a cada quadro. */
   quadro() {
@@ -63,9 +63,10 @@ export class Convites {
   /** O duelo inteiro, dos dois lados. pr: perfil do outro. lado 0: quem convidou. */
   async duelar(r, pr, lado, cfg) {
     const h = this.h, o = this.o, c = h.c, k = h.k, p = h.p, eb = r.b; if (!eb) { this.#diz(r, 'desiste'); return this.#soltar(); } const { nivel, forma, liberada } = igualar(p, pr), centro = { x: cfg.c[0], z: cfg.c[1] };
+    h.livrarPortao(); // no duelo o portão não existe para nenhum dos dois: as contas têm de ser iguais nos dois aparelhos
     const d = new Duelo({ lado, semente: cfg.s, centro, rumo: cfg.r, eu: { especie: p.especie }, ele: { especie: pr.especie }, nivel, forma, liberada, K, enviar: (m, rapida) => o.rede?.enviar({ t: 'd', para: r.id, m, r: rapida ? 1 : 0 }, rapida) });
     o.duelo = { r, d }; o.preparando = false; h.ocupado = true; h.ui.hud(false); h.ui.acao(null); h.ui.dica(null); c.soltarMouse(); musica('luta'); const antes = { nivel: p.nivel, parte: L.barraXp(p).parte }, igual = nivel !== p.nivel || nivel !== pr.nivel; h.camera = (cam, dt) => k.camera(cam, dt);
-    if (igual) h.ui.lugar(`Duelo justo: os dois no nível ${nivel}`); const luta = await k.comecar({ progresso: p, apelido: h.nome(), b: { tipo: 'jogador', especie: pr.especie, nivel, forma, liberada }, eb, dono: r.ent, lugar: centro, rede: { d, rumo: cfg.r + (lado ? Math.PI : 0), nome: `${L.nomeDe(pr.especie, pr.forma)} de ${r.nome}`, desistir: () => { this.#diz(r, 'desiste'); d.eu = true; } } });
+    if (igual) h.ui.lugar(`Duelo justo: os dois no nível ${nivel}`); const luta = await k.comecar({ progresso: p, apelido: h.nome(), b: { tipo: 'jogador', especie: pr.especie, nivel, forma, liberada }, eb, dono: r.ent, lugar: centro, rede: { d, rumo: cfg.r + (lado ? Math.PI : 0), nome: `${L.nomeDe(pr.especie, pr.forma)} de ${r.nome}`, pessoa: r.nome, desistir: () => { this.#diz(r, 'desiste'); d.eu = true; } } });
     const f = luta.fim, venceu = f.vencedor === 0; o.ultimo = { venceu, vencedor: f.vencedor, motivo: f.motivo, tempo: luta.tempo, passos: luta.passo, voltas: d.voltas, maior: d.maior, consertos: d.consertos || 0, vida: luta.lutadores.map(l => +l.vida.toFixed(2)), nivel }; this.#descanso(r, 5000);
     if (f.vencedor !== null) { const xp = this.#premio(r, venceu), avisos = L.ganharXp(p, xp); h.salvar(); await h.placar({ ganhou: venceu, antes, avisos }, venceu ? 'Você venceu o duelo!' : 'Foi um belo duelo!', venceu ? `${r.nome} lutou muito bem.` : `${r.nome} venceu desta vez. Vocês não perderam nada!`); }
     o.duelo = null; r.voltar?.(); eb.solto = false; await h.acabar({ ganhou: true }); if (f.vencedor === null) { h.ui.dica(d.eu ? 'Você saiu do duelo.' : d.desistiu ? 'O duelo acabou: a outra pessoa saiu.' : 'A ligação caiu. O duelo acabou sem vencedor.', 5); } c.magia.brilhos(h.vk.x, h.vk.y + .3, h.vk.z, MAGIA[p.especie].luz, 10, .3);

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { CHEFES } from './luta/chefes.js';
 import { imagemDoSimbolo } from './visual/simbolos.js';
 import { SENTIMENTOS } from './regras/mundo.js';
+import { milhar } from './regras/missoes.js';
+import { medalha } from './visual/selos.js';
 import { som } from './som.js';
 const $ = s => document.querySelector(s), hex = n => '#' + n.toString(16).padStart(6, '0'), NS = id => SENTIMENTOS.findIndex(s => s.id === id);
 const PADRAO = { cor: '#8a7fb8', c2: '#5d5290' }, FUNDO = { alegria: 0xb98a00, paz: 0x4d8fc4, esperanca: 0xd98a1e, liberdade: 0x1c9484, sabedoria: 0x5a6784 };
@@ -18,10 +20,10 @@ export class Interface {
   constructor() {
     document.body.insertAdjacentHTML('beforeend', `
 <div id="escuro"></div><div id="faixas"></div>
-<div id="hud"><div id="alvo"><svg viewBox="-12 -12 24 24"><path d="M0-10L8 8 0 4-8 8z" fill="#ffd257" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span></span><small></small></div><div id="eu" class="ficha"></div><div id="acao"></div></div>
+<div id="hud"><div id="alvo"><svg viewBox="-15 -15 30 30"><circle r="13.6" fill="#13224a" stroke="#ffe9b0" stroke-width="1.7"/><g class="norte"><path d="M0-12.6v3M0 12.6v-3M12.6 0h-3M-12.6 0h3" stroke="#9fb6e8" stroke-width="1.3"/><circle cy="-11.2" r="1.9" fill="#ff6a5a"/></g><path class="agulha" d="M0-9.6L6.2 7.4 0 3.8-6.2 7.4z" fill="#ffd257" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg><span></span><b></b><small></small></div><div id="moedas"></div><div id="eu" class="ficha"></div><div id="acao"></div></div>
 <div id="luta"><div class="ficha a"></div><div class="ficha b"></div><div id="fugir"></div><div id="ordens"></div></div>
 <div id="nomeE"></div><div id="lugar" class="traco"></div><div id="ovo"></div><div id="fala"></div><div id="dica"></div><div id="chama" class="traco"></div><div class="balao"></div>
-<div id="res" class="camada"><div class="q"></div></div><div id="preto"></div><div id="pular"></div>`);
+<div id="selos" class="camada"></div><div id="res" class="camada"><div class="q"></div></div><div id="preto"></div><div id="pular"></div>`);
     this.focos = null; this.i = 0; this.modo = 'teclado'; this.soltas = []; this.v = new THREE.Vector3(); this.balaoT = 0;
   }
   get ocupada() { return !!this.focos; }
@@ -37,17 +39,38 @@ export class Interface {
   camada(sel, v) { $(sel).classList.toggle('on', v); }
   // ---------- mundo ----------
   hud(v) { this.camada('#hud', v); }
-  objetivo(t, seta, metros) { const a = $('#alvo'); if (this.obj !== t) { a.querySelector('span').textContent = this.obj = t; } const s = a.querySelector('svg'), m = a.querySelector('small'); s.style.display = seta === null ? 'none' : ''; if (seta !== null) s.style.transform = `rotate(${seta}rad)`; const q = metros == null ? '' : metros < 6 ? 'aqui!' : Math.round(metros) + ' m'; if (m.textContent !== q) m.textContent = q; m.style.display = q ? '' : 'none'; }
+  /** A faixa do alto, com a bússola: a agulha dourada aponta para a missão e o ponto vermelho é o norte. conta: "2 de 5", num lugar só dela, para nunca ser cortada em tela pequena. */
+  /** Brilho curto na faixa do alto. */
+  brilhar() { const a = $('#alvo'); a.classList.remove('brilha'); void a.offsetWidth; a.classList.add('brilha'); }
+  objetivo(t, seta, metros, conta = '', giro = 0) { const a = $('#alvo'), n = a.querySelector('b'); if (n.textContent !== conta) { n.textContent = conta; n.style.display = conta ? '' : 'none'; } if (this.obj !== t) { a.querySelector('span').textContent = this.obj = t; a.classList.toggle('longo', t.length > 32); } const s = a.querySelector('.agulha'), m = a.querySelector('small'); a.querySelector('.norte').style.transform = `rotate(${giro.toFixed(3)}rad)`; s.style.display = seta === null ? 'none' : ''; if (seta !== null) s.style.transform = `rotate(${seta.toFixed(3)}rad)`; const q = metros == null ? '' : metros < 6 ? 'aqui!' : Math.round(metros) + ' m'; if (m.textContent !== q) m.textContent = q; m.style.display = q ? '' : 'none'; }
   eu(d) { const e = $('#eu'); e.classList.toggle('fora', !d); if (!d) return; const k = JSON.stringify(d); if (this.kEu === k) return; this.kEu = k; const c = cores(d.especie); e.style.setProperty('--c', c.cor); e.innerHTML = `<div class="l">${simb(d.especie)}<span class="n"></span><span class="nv">Nível ${d.nivel}</span></div><div class="xp"><i style="transform:scaleX(${d.xp})"></i></div>`; e.querySelector('.n').textContent = d.nome; }
   acao(t) { const e = $('#acao'); if (t) { const h = this.T.acao + '|' + t; if (this.ha !== h) { this.ha = h; e.innerHTML = `<kbd>${this.T.acao}</kbd>`; e.append(t); /* texto puro: pode ter nome de outra pessoa */ } } e.classList.toggle('on', !!t); }
-  lugar(t, cor) { const e = $('#lugar'); e.textContent = t; e.style.color = cor || '#fff'; e.classList.add('vem'); clearTimeout(this.tl); this.tl = setTimeout(() => e.classList.remove('vem'), 2300); }
-  dica(h, seg = 7, onde = '') { const e = $('#dica'); clearTimeout(this.td); if (!h) { e.classList.remove('on'); return; } e.innerHTML = h; e.className = 'on ' + onde; this.td = setTimeout(() => e.classList.remove('on'), seg * 1000); }
+  /** Moedas e o selo da fase, pequenos, no canto de cima. */
+  moedas(n, chefe, tem) { const k = n + '|' + !!chefe + tem; if (this.kMoedas === k) return; this.kMoedas = k; $('#moedas').innerHTML = `<span class="ms">${chefe ? medalha(chefe, tem) : ''}</span><i class="moeda"></i><b>${milhar(n)}</b>`; }
+  /** Painel das missões, do bônus e do portão. Fecha com o botão. */
+  painelSelos({ fase: f, areas, nivel, selo, passe, chefe, porMissoes, completas, moedas, atual, proxima }, fechar) {
+    const T = { vencer: s => `Vença ${s.de} selvagens`, seguidas: s => `Vença ${s.de} seguidas`, tipos: s => `Vença ${s.de} tipos diferentes`, chefe: () => 'Vença o guardião' }, c = f.chefe, q = atual?.area || proxima, feito = (v, t) => `<div class="m${v ? ' ok' : ''}">${t}</div>`;
+    const e = $('#selos'); e.innerHTML = `<h2>Missões: ${f.nome}</h2><p><i class="moeda"></i> ${milhar(moedas)} moedas</p><div class="qs">
+<div class="q${atual ? ' certa' : ''}">${medalha(q)}<h3>Missão atual</h3>${atual ? `<em class="lu">${q.pessoa.nome}, ${q.pessoa.lugar}</em><div class="m">${T[atual.tipo](atual)} <b>${atual.v} de ${atual.de}</b></div>` : `<em class="lu">Nenhuma. Fale com ${q.pessoa.nome}.</em><div class="m">${q.pessoa.lugar} <b>nível ${q.aPartir}</b></div>`}<div class="pr">Nível ${q.aPartir} &nbsp;<i class="moeda"></i> ${milhar(q.moedas)}</div></div>
+<div class="q">${medalha(areas[1].area)}<h3>Bônus</h3><em class="lu">Um de cada tipo, em cada lugar</em>${areas.map(s => `<div class="m${s.bonus ? ' ok' : ''}">${s.area.pessoa.nome} <b>${s.bonus ? 'Ganho!' : `${s.album.length} de ${s.total}`}</b></div>`).join('')}<div class="pr"><i class="moeda"></i>${areas.map(s => milhar(s.area.bonus)).join(', ')}</div></div>
+<div class="q${passe ? ' tem' : ''}">${medalha(c, selo)}<h3>${passe ? 'Portão aberto' : c.selo}</h3><em class="lu">Abre o caminho da ${f.libera}</em>${feito(nivel >= f.nivel || passe, `Chegue ao nível ${f.nivel}`)}${feito(chefe, 'Vença o guardião')}${porMissoes ? `<div class="m${completas.length === areas.length ? ' ok' : ''}">Complete as áreas <b>${completas.length} de ${areas.length}</b></div>` : ''}${feito(passe, 'Entregue o selo')}</div></div><button>Voltar</button>`;
+    const b = e.querySelector('button'); b.onclick = () => { this.camada('#selos', false); som('volta'); fechar(); }; this.camada('#selos', true); this.focar([b], 0, 0); som('abre');
+  }
+  /** A festa do selo ou do bônus de uma área. */
+  async festa({ medalha: p, titulo, texto, moedas }) {
+    const r = $('#res'), q = r.querySelector('.q'), c = '#' + p.cor.toString(16).padStart(6, '0'); r.style.setProperty('--c', c); r.style.setProperty('--c2', c); q.innerHTML = `<div class="ganhou">${medalha(p)}</div><h2>${titulo}</h2><div class="tx">${texto}</div>${moedas ? `<div class="premio"><span><i class="moeda"></i>+${milhar(moedas)} moedas</span></div>` : ''}<button>Continuar</button>`;
+    const b = q.querySelector('button'); b.style.visibility = 'hidden'; this.soltar(); this.camada('#res', true); await new Promise(k => setTimeout(k, 900)); b.style.visibility = ''; await new Promise(ok => { b.onclick = () => { this.soltar(); som('confirma'); ok(); }; this.focar([b]); }); this.camada('#res', false);
+  }
+  /** No celular a dica fica no alto: o nome do lugar vai logo embaixo dela, sem descer até os níveis dos selvagens. */
+  embaixoDaDica() { const d = $('#dica'); $('#lugar').style.top = document.body.classList.contains('toque') && d.classList.contains('on') ? `${d.offsetTop + d.offsetHeight + 4}px` : ''; }
+  lugar(t, cor) { const e = $('#lugar'); this.embaixoDaDica(); e.textContent = t; e.style.color = cor || '#fff'; e.classList.add('vem'); clearTimeout(this.tl); this.tl = setTimeout(() => e.classList.remove('vem'), 2300); }
+  dica(h, seg = 7, onde = '') { const e = $('#dica'); clearTimeout(this.td); if (!h) { e.classList.remove('on'); return; } e.innerHTML = h; e.className = 'on ' + onde; this.embaixoDaDica(); this.td = setTimeout(() => e.classList.remove('on'), seg * 1000); }
   ovo(id, dados) { const e = $('#ovo'); if (!id) { e.classList.remove('on'); this.ovoAt = null; return; } if (this.ovoAt !== id) { this.ovoAt = id; const c = cores(id); e.style.setProperty('--c', c.cor); e.style.setProperty('--c2', c.c2); e.innerHTML = `${simb(id)}<h3>${SENTIMENTOS[NS(id)].nome}</h3><em>${dados.nome}, ${dados.tipo.toLowerCase()}</em><p>${dados.frase}</p><div class="pede"><kbd>${this.T.acao}</kbd>Escolher este ovo</div>`; } e.classList.add('on'); }
   /** Pergunta ou fala com botões. Devolve o número do botão (e o texto digitado em .texto). */
-  perguntar({ nome, titulo, texto, botoes = ['Continuar'], voltar, especie, campo, valor = '', max = 12 }) {
+  perguntar({ nome, titulo, texto, premio, botoes = ['Continuar'], voltar, especie, campo, valor = '', max = 12 }) {
     return new Promise(ok => {
       const e = $('#fala'), c = especie ? cores(especie) : { cor: '#24386a', c2: '#24386a' }; e.style.setProperty('--c', c.cor); e.style.setProperty('--c2', c.c2);
-      e.innerHTML = `${nome ? `<h3><span></span>${titulo ? '<small></small>' : ''}</h3>` : ''}<p></p>${campo ? `<input maxlength="${max}" placeholder="${campo}" spellcheck="false" autocomplete="off">` : ''}<div class="bts">${botoes.map((b, i) => `<button class="${i ? 'leve' : ''}">${b}</button>`).join('')}</div>`;
+      e.innerHTML = `${nome ? `<h3><span></span>${titulo ? '<small></small>' : ''}</h3>` : ''}<p></p>${premio ? `<div class="premio">${premio}</div>` : ''}${campo ? `<input maxlength="${max}" placeholder="${campo}" spellcheck="false" autocomplete="off">` : ''}<div class="bts">${botoes.map((b, i) => `<button class="${i ? 'leve' : ''}">${b}</button>`).join('')}</div>`;
       if (nome) e.querySelector('h3 span').textContent = nome; if (titulo) e.querySelector('h3 small').textContent = titulo; e.querySelector('p').textContent = texto; const inp = e.querySelector('input'); if (inp) { inp.value = valor; if (this.modo !== 'toque') setTimeout(() => inp.focus(), 60); /* no celular o teclado só abre se a pessoa tocar no campo */ }
       const l = [...e.querySelectorAll('button')], fim = i => { this.soltar(); inp?.blur(); this.texto = inp?.value.trim().replace(/[<>&]/g, '') || ''; e.classList.remove('on'); som(i === voltar ? 'volta' : 'confirma'); ok(i); }; l.forEach((b, i) => { b.onclick = () => fim(i); }); e.classList.add('on'); this.focar(l, 0, voltar);
     });

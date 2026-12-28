@@ -19,7 +19,7 @@ function fatiar(m) {
   }); g.dispose();
 }
 /** Versão simples: junta os pontos que caem no mesmo cubinho. */
-function simples(g, cubo) {
+export function simples(g, cubo) {
   const P = g.attributes.position, chave = new Map(), novo = new Uint32Array(P.count), soma = [], A = Object.entries(g.attributes); for (let i = 0; i < P.count; i++) { const k = ((Math.round(P.getX(i) / cubo) + 512) * 1024 + Math.round(P.getY(i) / cubo) + 512) * 1024 + Math.round(P.getZ(i) / cubo) + 512; let n = chave.get(k); if (n === undefined) { chave.set(k, n = soma.length); soma.push([]); } soma[n].push(i); novo[i] = n; }
   const r = new THREE.BufferGeometry(); for (const [k, a] of A) { const d = new Float32Array(soma.length * a.itemSize); soma.forEach((l, n) => { for (let c = 0; c < a.itemSize; c++) { let s = 0; for (const i of l) s += a.getComponent(i, c); d[n * a.itemSize + c] = s / l.length; } if (k === 'normal') { v.fromArray(d, n * a.itemSize).normalize().toArray(d, n * a.itemSize); } }); r.setAttribute(k, new THREE.BufferAttribute(d, a.itemSize)); }
   const I = [], n = g.index ? g.index.count : P.count, at = i => novo[g.index ? g.index.getX(i) : i]; for (let i = 0; i < n; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2); if (a !== b && b !== c && a !== c) I.push(a, b, c); } r.setIndex(I); return r;

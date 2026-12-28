@@ -20,6 +20,8 @@ export function buscarModelo(id, forma = 'bolinha') {
   return guardados.get(k);
 }
 
+/** Tira da memória um modelo que ninguém mais usa. Se alguém ainda usar, a placa de vídeo só recebe tudo de novo. */
+export function soltarModelo(id, forma) { const k = id + '_' + forma, p = guardados.get(k); if (!p) return; guardados.delete(k); p.then(g => g.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const n of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) o.material[n]?.dispose(); o.material.dispose(); })); }
 // pele: cor da pálpebra. pes: altura do quadril do filhote (0 = flutua). asa/cauda: quanto essas partes mexem.
 // anda: jeito de quicar [altura, rapidez]. jeito: o que faz parado.
 const V = (pele, pes, asa, cauda, jeito, tremor = .012) => ({ pele, pes, asa, cauda, jeito, tremor });

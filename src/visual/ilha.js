@@ -1,9 +1,10 @@
-// A ilha do mal na tela: chão escuro com veios de luz, ponte velha, árvores secas, pedras em roda, cristais, tochas e névoa rasteira.
+// A ilha do mal na tela: chão escuro com veios de luz, o cais, árvores secas, pedras em roda, cristais, tochas e névoa rasteira.
 // As posições vêm de regras/mundo.js; o tom roxo de tudo em volta vem de vazio() em materiais.js e o céu de ceuagua.js (uIlha).
 import * as THREE from 'three';
 import { sorteio } from '../regras/ruido.js';
-import { SECAS, DENTES, CRISTAIS, MARCOS, TOCHAS, PLACA_ILHA, FOGO, ZONAS_SELVAGENS, alturaDaPonte, matoAlto } from '../regras/mundo.js';
-import { ILHA, PONTE, ARENAS, GRADE_ILHA, PASSO, altura, distTrilha, distArena } from '../regras/terreno.js';
+import { SECAS, DENTES, CRISTAIS, MARCOS, TOCHAS, FOGO, ZONAS_SELVAGENS, matoAlto } from '../regras/mundo.js';
+import { desenharCais } from './cais.js';
+import { ILHA, ARENAS, GRADE_ILHA, PASSO, altura, distTrilha, distArena, terraDe } from '../regras/terreno.js';
 import { CHEFES } from '../luta/chefes.js';
 import { U, linear, remendar, pintura, Obra, RELEVO, RAMPA_FOLHA, tela } from './materiais.js';
 import { colunaDe } from './simbolos.js';
@@ -17,7 +18,7 @@ function chao() {
   const mat = remendar(new THREE.MeshLambertMaterial(), { chave: 'ilhaMal', cabVert: 'attribute vec3 aMapa; varying vec3 vMp;\n', cabFrag: RELEVO + 'varying vec3 vMp; float rochaV=0.,pedraV=0.,veioV=0.;\n', vert: { begin_vertex: 'vMp=aMapa;' }, frag: {
     normal_fragment_maps: 'if(rochaV>.01) normal=normalize(mix(normal,(viewMatrix*vec4(relevo(inverseTransformDirection(normal,viewMatrix),vPosM,pedraV,.38),0.)).xyz,rochaV));',
     color_fragment: `
-      vec2 p=vPosM.xz; float y=vPosM.y, n1=rdf(p*.33), n2=rdf(p*1.6+9.); vec3 nM=normalize(inverseTransformDirection(normalize(vNormal),viewMatrix));
+      vec2 p=vPosM.xz; float y=vPosM.y+uFundo, n1=rdf(p*.33), n2=rdf(p*1.6+9.); vec3 nM=normalize(inverseTransformDirection(normalize(vNormal),viewMatrix));
       vec3 c=mix(${linear(0x4a4168)},${linear(0x6d6090)},smoothstep(.3,.7,n1)); c=mix(c,${linear(0x3f5a68)},smoothstep(.45,.75,rdf(p*.12+50.))*.7); c=mix(c,${linear(0x46406a)},vMp.b*.6);
       float bt=vMp.r+(n2-.5)*.4; vec3 t=mix(${linear(0x9a86a8)},${linear(0xb8a5bd)},n1)*(.92+.14*n2); c=mix(c,t,smoothstep(.34,.52,bt)); c*=1.-.2*smoothstep(.22,.36,bt)*smoothstep(.52,.36,bt);
       float ar=smoothstep(.40,.56,vMp.g+(n2-.5)*.18); float ra=rachas(p*.42+n1); vec3 laje=mix(${linear(0x5d5480)},${linear(0x7b7098)},rd(floor(p*.9)*3.1))*(.8+.35*n2); laje*=mix(.5,1.,smoothstep(.0,.03,ra)); c=mix(c,laje,ar);
@@ -39,13 +40,6 @@ function secaGeo(semente) {
 function denteGeo(semente, finura = .55) { const r = sorteio(semente), g = new THREE.CylinderGeometry(.12, .62, 2.1, 6, 3).toNonIndexed(), p = g.attributes.position, mapa = new Map(); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(); if (!mapa.has(k)) mapa.set(k, [(r() - .5) * .26, (r() - .5) * .3, (r() - .5) * .26]); const d = mapa.get(k), h = (p.getY(i) + 1.05) / 2.1; p.setXYZ(i, p.getX(i) * (1 - h * (1 - finura) * .5) + d[0] + h * h * .3, p.getY(i) + .9 + d[1], p.getZ(i) + d[2]); } g.computeVertexNormals(); return new Obra().por(g, M4(), 0xffffff, { sujo: .4, y0: 0 }).malha(null).geometry; }
 function cristalGeo() { const o = new Obra(), q = new THREE.Quaternion(); for (const [a, inc, h, w] of [[0, .05, 1.35, .24], [1.2, .5, .9, .17], [2.9, .55, .75, .15], [4.4, .45, 1, .18], [5.4, .7, .55, .12]]) { q.setFromAxisAngle(V(C(a), 0, S(a)), inc); o.por(new THREE.CylinderGeometry(w * .75, w, h, 5), M4().compose(V(-S(a) * -.1, h * .4, C(a) * .1).applyQuaternion(q), q, V(1, 1, 1)), 0xb894ff, { tinta: .75 }); o.por(new THREE.ConeGeometry(w * .75, w * 1.5, 5), M4().compose(V(0, h * .9 + w * .7, 0).applyQuaternion(q).add(V(-S(a) * -.1, 0, C(a) * .1).applyQuaternion(q)), q, V(1, 1, 1)), 0xe2d0ff); } return o.malha(null).geometry; }
 
-function ponte(obra, luzes) {
-  const r = sorteio(41), n = Math.round((PONTE.z1 - PONTE.z0) / .42), b = new THREE.BoxGeometry(1, 1, 1), q = new THREE.Quaternion(), E = new THREE.Euler(); const por = (x, y, z, sx, sy, sz, rx, ry, rz, cor) => obra.por(b, M4().compose(V(x, y, z), q.setFromEuler(E.set(rx, ry, rz)), V(sx, sy, sz)), cor, { tinta: .8 + r() * .35 });
-  for (let i = 0; i < n; i++) { const z = PONTE.z0 + (i + .5) * .42; por(PONTE.x + (r() - .5) * .16, alturaDaPonte(z) - .06, z, PONTE.larg * 2 + .1 + r() * .22, .1, .36, (r() - .5) * .05, (r() - .5) * .06, (r() - .5) * .03, r() < .5 ? 0x6e5a66 : 0x7d6874); }
-  const passo = 3.2, m = Math.floor((PONTE.z1 - PONTE.z0) / passo); let ant = null; for (let i = 0; i <= m; i++) { const z = PONTE.z0 + .4 + i * passo, y = alturaDaPonte(z), h = Math.max(-3.2, altura(PONTE.x, z)) - .4, agora = [-1, 1].map(s => V(PONTE.x + s * (PONTE.larg + .06), y + 1.02 + (r() - .5) * .1, z));
-    for (const [k, s] of [-1, 1].entries()) { por(PONTE.x + s * (PONTE.larg + .06), (y + 1.12 + h) / 2, z, .17, y + 1.12 - h, .17, (r() - .5) * .04, r(), (r() - .5) * .05, 0x54444f); if (ant) { const a = ant[k], c = agora[k], meio = a.clone().lerp(c, .5); meio.y -= .16; for (const [u, w] of [[a, meio], [meio, c]]) { const d = w.clone().sub(u); obra.por(new THREE.CylinderGeometry(.028, .028, d.length() * 1.03, 4), M4().compose(u.clone().lerp(w, .5), new THREE.Quaternion().setFromUnitVectors(Y, d.clone().normalize()), V(1, 1, 1)), 0x9a8878); } } if (i % 3 === 1) luzes.push(V(PONTE.x + s * (PONTE.larg + .06), y + 1.32, z)); } ant = agora; }
-  for (const [z, s] of [[PONTE.z0 + .2, 1], [PONTE.z1 - .2, 1]]) { const y = alturaDaPonte(z); for (const k of [-1, 1]) for (let i = 0; i < 6; i++) { const t = i / 5, a = V(PONTE.x + k * (2 - t * t * 1.5), y - .3 + i * .56, z), c = V(PONTE.x + k * (2 - ((i + 1) / 5) ** 2 * 1.5), y + .26 + i * .56, z), d = c.clone().sub(a); if (i === 5) c.copy(V(PONTE.x + k * .3, y + 3.3, z)); obra.por(new THREE.CylinderGeometry(.2 - t * .13, .24 - t * .13, d.length() * 1.2, 6), M4().compose(a.clone().lerp(c, .5), new THREE.Quaternion().setFromUnitVectors(Y, d.normalize()), V(1, 1, 1)), 0x5a4a63); } }
-}
 /** A placa que flutua sobre cada roda: quem mora ali, o nível e o aviso de perigo. */
 function placa() { const c = document.createElement('canvas'); c.width = 512; c.height = 224; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); s.scale.set(2.9, 1.27, 1); s.renderOrder = 9; s.visible = false; return s; }
 function escrever(s, q, fechada, venceu, perigo) { const e = s.material.map.image, c = e.getContext('2d'), nome = q.titulo[0].toUpperCase() + q.titulo.slice(1), l = [[nome, 70, '#ffffff', 74], [fechada ? 'Dormindo' : 'Nível ' + q.nivel, 50, fechada ? '#d5c8ee' : perigo ? '#ff8a7a' : '#d8ff7a', 134], [venceu ? 'Vencido!' : perigo && !fechada ? 'PERIGO!' : '', 48, venceu ? '#ffd87a' : '#ff6a5a', 192]]; c.clearRect(0, 0, 512, 224); c.textAlign = 'center'; c.lineJoin = 'round'; for (const [t, w, k, y] of l) { c.font = `800 ${w}px "Baloo 2","Trebuchet MS",sans-serif`; c.lineWidth = 14; c.strokeStyle = '#1d1038'; c.strokeText(t, 256, y); c.fillStyle = k; c.fillText(t, 256, y); } s.material.map.needsUpdate = true; }
@@ -54,18 +48,16 @@ function tufo() { const r = sorteio(5), P = [], T = []; for (let i = 0; i < 7; i
 /** tem: arquivos de modelo que existem. magia: para os símbolos no chão. */
 export function criarIlha(magia, tem) {
   const G = new THREE.Group(), q = new THREE.Quaternion(), K = new THREE.Color(), luzes = [], obra = new Obra(), r = sorteio(77);
-  G.add(chao()); ponte(obra, luzes);
+  G.add(chao()); desenharCais(obra, terraDe('sombria'), luzes);
   const inst = (geo, mat, lista, f, cor, sombra = true) => { const m = new THREE.InstancedMesh(geo, mat, lista.length); lista.forEach((a, i) => { m.setMatrixAt(i, f(a, M4())); if (cor) m.setColorAt(i, K.set(cor(a, i))); }); m.castShadow = sombra; m.receiveShadow = true; m.frustumCulled = false; finos.push(m); G.add(m); return m; }, finos = [], em = (a, m, esc = a.esc, inc = 0) => m.compose(V(a.x, a.y - .05, a.z), q.setFromEuler(new THREE.Euler(inc, a.rot, 0)), V(esc, esc, esc));
   const madeira = pintura({ contorno: .35, fura: true }), pedra = pintura({ contorno: .4, rampa: RAMPA_FOLHA, fura: true });
   for (let t = 0; t < 3; t++) inst(secaGeo(11 + t * 7), madeira, SECAS.filter(a => a.tipo === t), em, a => a.tom < .5 ? 0xcfc4dd : 0xb0a6c8);
   for (let t = 0; t < 3; t++) inst(denteGeo(3 + t), pedra, DENTES.filter(a => a.tipo === t), em, a => [0x5d5378, 0x6d6288, 0x544b70][a.tipo]);
   inst(denteGeo(9, 1.2), pedra, MARCOS, (a, m) => m.compose(V(a.x, a.y - .1, a.z), q.setFromEuler(new THREE.Euler(-.1, a.rot + Math.PI / 2, 0)), V(.8 * a.esc, 1.25 * a.esc, .8 * a.esc)), a => K.set(CHEFES[a.arena].cores.cor).lerp(new THREE.Color(0x5d5378), .62).getHex());
   const cr = pintura({ contorno: .5, vivo: true }); cr.emissive.set(0x5a2ac8); cr.emissiveIntensity = .7; inst(cristalGeo(), cr, CRISTAIS, em, a => a.rot % 1 < .5 ? 0xffffff : 0x9fe8ff, false);
-  // tochas e placa
+  // tochas
   const cil = (a, b, h, n = 7) => new THREE.CylinderGeometry(a, b, h, n); for (const t of TOCHAS) { obra.por(cil(.05, .08, 1.5), M4().makeTranslation(t.x, t.y + .7, t.z), 0x54444f); obra.por(cil(.16, .07, .22), M4().makeTranslation(t.x, t.y + 1.5, t.z), 0x3a3050); luzes.push(V(t.x, t.y + 1.78, t.z)); }
   for (let i = 0; i < 9; i++) { const a = i * TAU / 9; obra.por(new THREE.IcosahedronGeometry(.2, 0), M4().makeTranslation(FOGO.x + C(a) * .55, FOGO.y + .08, FOGO.z + S(a) * .55), 0x8d8398); } for (let i = 0; i < 4; i++) obra.por(cil(.07, .07, .9), M4().makeRotationFromEuler(new THREE.Euler(1.15, i * 1.6, 0, 'YXZ')).setPosition(FOGO.x, FOGO.y + .2, FOGO.z), 0x7a5a48);
-  { const p = PLACA_ILHA, y = altura(p.x, p.z), m = M4().makeRotationY(p.rot).setPosition(p.x, y, p.z); for (const s of [-.62, .62]) obra.por(cil(.07, .09, 1.7), M4().makeTranslation(s, .8, 0).premultiply(m), 0x5a4a63); obra.por(new THREE.BoxGeometry(1.75, .86, .1), M4().makeTranslation(0, 1.35, .02).premultiply(m), 0x6e5a66);
-    const t = tela(512, 252, (c, w, h) => { c.fillStyle = '#74606c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#4c3c48'; c.lineWidth = 5; for (const y of [84, 168]) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y + 4); c.stroke(); } c.textAlign = 'center'; c.fillStyle = '#f3e6ff'; c.font = '900 72px "Baloo 2","Trebuchet MS",sans-serif'; c.fillText('Ilha Sombria', w / 2, 100); c.font = '800 46px "Baloo 2","Trebuchet MS",sans-serif'; c.fillStyle = '#d8ff7a'; c.fillText('Nível 18 ou mais', w / 2, 186); }), f = new THREE.Mesh(new THREE.PlaneGeometry(1.66, .8), pintura({ vivo: true, contorno: 0, cores: false })); f.material.map = t; f.position.set(0, 1.35, .08).applyMatrix4(m); f.rotation.y = p.rot; G.add(f); }
   // rodas fechadas: a pedra selada no meio
   const selos = ARENAS.filter(a => !tem.has(a.id + '_bolinha.glb')); for (const a of selos) { obra.por(denteGeo(9, 1.2), M4().compose(V(a.x, a.y - .3, a.z), q.setFromAxisAngle(Y, 1), V(1.7, 1.5, 1.7)), 0x4d4468); for (let i = 0; i < 5; i++) obra.por(new THREE.TorusGeometry(1.05 - i * .13, .06, 5, 16), M4().compose(V(a.x + i * .05, a.y + .35 + i * .42, a.z), q.setFromEuler(new THREE.Euler(Math.PI / 2 + (i % 2 ? .22 : -.2), 0, 0)), V(1, 1, 1)), 0x9a90a8); }
   G.add(obra.malha(madeira));

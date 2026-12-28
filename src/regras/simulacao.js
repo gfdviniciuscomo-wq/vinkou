@@ -1,7 +1,8 @@
 // Regras do jogo em passo fixo. Não conhece tela, teclado nem three.js.
 // Todo jogador, local ou da rede, só muda o mundo por meio de aplicar(id, acao).
-import { altura, inclinacao, profundidade, nivelAgua } from './terreno.js';
+import { altura, inclinacao, profundidade, nivelAgua, terraPerto } from './terreno.js';
 import { chao, mover, RAMPA_MAXIMA } from './colisao.js';
+import { navegar, naProa } from './barco.js';
 
 export const DT = 1 / 60;
 export const ANDAR = 2.5, CORRER = 4.9, GRAVIDADE = 16, PULO = 5.7;
@@ -53,6 +54,7 @@ export class Simulacao {
   }
 
   #jogador(e, a) {
+    if (e.barco) { navegar(e, a, DT); return; }
     const forca = Math.hypot(a.mx, a.mz);
     e.agua = Math.max(0, nivelAgua(e.x, e.z) - e.y);
     const vel = (a.correr ? CORRER : ANDAR) * (e.agua > .15 ? .68 : 1), ax = (e.noChao ? 34 : 13) * DT;
@@ -83,8 +85,8 @@ export class Simulacao {
       if (e.y <= h) { if (e.vy < -3) this.eventos.push({ tipo: 'pouso', id: e.id, forca: -e.vy }); e.y = h; e.vy = 0; e.noChao = true; }
     }
     // rede de segurança: se cair em água funda, volta ao último lugar bom
-    if (e.noChao && this.passo % 20 === 0 && e.agua < .5) e.seguro = [e.x, e.y, e.z];
-    if (nivelAgua(e.x, e.z) - e.y > 1.05 && e.seguro) { [e.x, e.y, e.z] = e.seguro; e.vx = e.vy = e.vz = 0; this.salvamentos = (this.salvamentos | 0) + 1; }
+    if (e.noChao && this.passo % 20 === 0 && nivelAgua(e.x, e.z) - e.y < .5) e.seguro = [e.x, e.y, e.z];
+    if (nivelAgua(e.x, e.z) - e.y > 1.05) { const c = terraPerto(e.x, e.z).cais; [e.x, e.y, e.z] = e.seguro || [c.pessoa.x, c.y, c.pessoa.z]; e.vx = e.vy = e.vz = 0; this.salvamentos = (this.salvamentos | 0) + 1; }
     // em ladeira íngreme demais, escorrega de volta
     if (e.noChao && h - altura(e.x, e.z) < .02) {
       const g = inclinacao(e.x, e.z), m = Math.hypot(g.x, g.z);
@@ -94,7 +96,7 @@ export class Simulacao {
 
   // A bolinha segue as pegadas do dono: se ele passou, ela também passa.
   #bolinha(b, d) {
-    if (!d) return;
+    if (!d) return; if (d.barco) { naProa(b, d); return; }
     const ac = this.acoes.get(d.id);
     if (ac.companheiro && ac.companheiro !== b.especie) { b.especie = ac.companheiro; b.vy = 3.6; b.noChao = false; this.eventos.push({ tipo: 'troca', id: b.id }); }
     ac.companheiro = null;

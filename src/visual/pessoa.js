@@ -3,6 +3,14 @@ import { GLTFLoader } from '../../lib/loaders/GLTFLoader.js';
 import { clone } from '../../lib/utils/SkeletonUtils.js';
 import { Crianca } from './crianca.js';
 import { baixar, modelo } from '../carga.js';
+import { passada } from '../som.js';
+import { altura, caisEm, distCaminho, naIlha, nivelAgua, CAVERNA, TREINO } from '../regras/terreno.js';
+
+/** Do que é feito o chão debaixo do pé, para o som do passo. */
+function piso(e) {
+  const { x, y, z } = e, h = altura(x, z); if (y > h + .14) return caisEm(x, z, .3) || h < nivelAgua(x, z) + .3 ? 'madeira' : 'pedra'; // em cima de algo: cais, píer ou pedra
+  if (nivelAgua(x, z) - y > .04) return 'agua'; if (z < CAVERNA.boca + 1 && Math.abs(x - CAVERNA.x) < 5 || Math.hypot(x, z) < 15) return 'pedra'; if (y < 1.4) return 'areia'; return naIlha(x, z) || distCaminho(x, z) < 1.4 || Math.hypot(x - TREINO.x, z - TREINO.z) < 9 ? 'terra' : 'grama';
+}
 
 // Nomes aceitos para cada animação (sem acento, minúsculo, por começo de palavra).
 const NOMES = { parado: ['parado', 'idle'], andar: ['andar', 'walk'], correr: ['correr', 'run'], pular: ['pular', 'pulo', 'jump'], cair: ['cair', 'queda', 'fall'], comemorar: ['comemorar', 'cheer'], levantar: ['levantar', 'braco', 'vinkar'], chamar: ['chamar'] };
@@ -36,6 +44,7 @@ export class Pessoa {
     if (q === 'pular' && this.antes !== 'pular' && A.pular) A.pular.reset().play(); this.antes = q;
     for (const k in A) { this.peso[k] += ((k === q ? 1 : 0) - this.peso[k]) * (1 - Math.exp(-14 * dt)); A[k].setEffectiveWeight(this.peso[k] < .002 ? 0 : this.peso[k]); }
     A.andar?.setEffectiveTimeScale(Math.max(.5, v / 2.5 * 1.55)); A.correr?.setEffectiveTimeScale(Math.max(.8, v / 4.9 * 1.35)); this.mix.update(dt);
+    if (e.tipo === 'jogador' && dt) { const a = q === 'correr' ? A.correr : q === 'andar' ? A.andar : null, n = a && v > .6 ? Math.floor(a.time / a.getClip().duration * 2 + .4) : null; if (n !== null && this.pe !== undefined && this.pe !== null && n % 2 !== this.pe % 2) passada(piso(e), q === 'correr' ? 1 : .7, n % 2); this.pe = n; } // o pé encosta no chão em 3/10 e 8/10 do ciclo
     if (!this.mix_) { this.mix_ = 1; this.sem = !Object.keys(A).length; } let salto = 0; if (this.sem) { this.f = (this.f || 0) + v * dt * 2.6; salto = e.noChao ? Math.abs(Math.sin(this.f)) * Math.min(.05, v * .015) : 0; this.obj.children[0].rotation.set(Math.min(.14, v * .025), 0, Math.sin(this.f) * Math.min(.06, v * .02)); } // modelo ainda sem animação: balança o corpo
     this.obj.position.set(e.x, e.y + salto, e.z); this.obj.rotation.y = e.rumo;
   }

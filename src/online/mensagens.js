@@ -1,8 +1,9 @@
 // O que pode passar pela rede e como conferir. Nada aqui conhece tela nem navegador.
 // Tudo o que chega de fora é suspeito: tipo, tamanho e faixa são conferidos; o que não for reconhecido é jogado fora.
 import { ESPECIES, FORMAS, formaPorNivel } from '../luta/dados.js';
+import { MAR } from '../regras/terreno.js';
 
-export const VERSAO = 4;                 // mudou mensagem ou regra de luta: aumentar. Versões diferentes não se misturam.
+export const VERSAO = 5;                 // mudou mensagem ou regra de luta: aumentar. Versões diferentes não se misturam.
 export const LOTACAO = 12, MUNDOS = 8, TAMANHO_MAXIMO = 6000;
 /** O que a pessoa está fazendo. Só quem está em livre pode ser chamado para duelar. */
 export const ESTADO = { livre: 0, luta: 1, conversa: 2, evolucao: 3, duelo: 4, pausa: 5 };
@@ -48,11 +49,13 @@ export function lerPerfil(o) {
   return { visual: o.visual, especie, forma: o.forma === 'filhote' ? 'filhote' : 'bolinha', nivel, liberada, estado: inteiro(o.estado, 0, 5) ? o.estado : 0 };
 }
 export const lerPessoa = o => { const p = lerPerfil(o); return p && idValido(o.id) && nomeValido(o.nome) ? { ...p, id: o.id, nome: o.nome, marca: idValido(o.marca, 8) ? o.marca : '', lento: o.lento === 1 } : null; };
+/** Um ponto dentro do mundo: o mar inteiro, com uma sobra. */
+export const lugar = (x, z) => num(x, MAR.x0 - 40, MAR.x1 + 40) && num(z, MAR.z0 - 40, MAR.z1 + 40);
 /** Posição: [relógio de quem manda, x, y, z, vx, vy, vz, rumo, no chão, (na luta) x, z e rumo do Vinkou]. */
 export function lerPosicao(p) {
   if (!Array.isArray(p) || p.length !== 9 && p.length !== 12) return null; const [ts, x, y, z, vx, vy, vz, r, c, bx, bz, br] = p;
-  if (!num(ts, 0, 1e10) || !num(x, -260, 260) || !num(y, -30, 80) || !num(z, -260, 260) || !num(vx, -30, 30) || !num(vy, -40, 40) || !num(vz, -30, 30) || !num(r, -1e4, 1e4) || c !== 0 && c !== 1) return null;
-  if (p.length === 12 && (!num(bx, -260, 260) || !num(bz, -260, 260) || !num(br, -1e4, 1e4))) return null; return p.slice();
+  if (!num(ts, 0, 1e10) || !lugar(x, z) || !num(y, -30, 80) || !num(vx, -30, 30) || !num(vy, -40, 40) || !num(vz, -30, 30) || !num(r, -1e4, 1e4) || c !== 0 && c !== 1) return null;
+  if (p.length === 12 && (!lugar(bx, bz) || !num(br, -1e4, 1e4))) return null; return p.slice();
 }
 /** Torneira: deixa passar no máximo tantas mensagens por segundo. */
 export class Torneira { constructor(porSegundo, folga = porSegundo * 2) { this.q = porSegundo; this.max = this.n = folga; this.t = 0; } passa(agora) { this.n = Math.min(this.max, this.n + (agora - this.t) / 1000 * this.q); this.t = agora; if (this.n < 1) return false; this.n--; return true; } }
