@@ -4,6 +4,7 @@ import { clone } from '../../lib/utils/SkeletonUtils.js';
 import { Crianca } from './crianca.js';
 import { baixar, modelo } from '../carga.js';
 import { passada } from '../som.js';
+import { emagrecer } from './enxuto.js';
 import { altura, caisEm, distCaminho, naIlha, nivelAgua, CAVERNA, TREINO } from '../regras/terreno.js';
 
 /** Do que é feito o chão debaixo do pé, para o som do passo. */
@@ -18,7 +19,7 @@ const guardados = new Map(), limpo = s => s.normalize('NFD').replace(/[\u0300-\u
 
 /** Baixa menino.glb / menina.glb se existirem. Chamar uma vez ao abrir. */
 export async function prepararPessoas(S, arquivos) {
-  for (const n of ['menino', 'menina', 'duelista_1', 'duelista_2', 'duelista_3', 'duelista_4']) if (arquivos.has(n + '.glb')) await baixar(modelo(n)).then(b => new GLTFLoader().parseAsync(b, '')).then(g => { g.scene.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } }); guardados.set(n, g); }, e => console.warn('modelo', n, 'não abriu:', e.message));
+  for (const n of ['menino', 'menina', 'duelista_1', 'duelista_2', 'duelista_3', 'duelista_4']) if (arquivos.has(n + '.glb')) await baixar(modelo(n)).then(b => new GLTFLoader().parseAsync(b, '')).then(async g => { await emagrecer(g.scene, true); g.scene.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } }); guardados.set(n, g); }, e => console.warn('modelo', n, 'não abriu:', e.message));
   Pessoa.S = S;
 }
 /** Desenho de uma criança. e.visual = 'menino' | 'menina'. Sem o arquivo, usa a criança esculpida em código. */
@@ -30,6 +31,8 @@ export class Pessoa {
     for (const [k, l] of Object.entries(NOMES)) { const c = l.map(p => g.animations.find(a => limpo(a.name).split(/[^a-z]+/).some(w => w.startsWith(p)))).find(Boolean); if (!c) continue; const a = this.acoes[k] = this.mix.clipAction(c); this.peso[k] = 0; if (['pular', 'comemorar', 'levantar', 'chamar'].includes(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } a.play(); a.setEffectiveWeight(0); }
   }
   pousar(f) { this.reserva?.pousar(f); }
+  /** Saiu da tela: solta o que é só desta pessoa. Malha, pinturas e roupas são de todas e ficam. */
+  sumir() { if (this.reserva) return; this.obj.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); this.cris?.dispose(); }
   /** Cor do cristal da pulseira. */
   cristal(cor, luz, f) { const c = this.cris || this.reserva?.cristal.material; if (!c) return; c.color.set(cor); c.emissive.set(luz); c.emissiveIntensity = f; }
   /** Onde está a mão da pulseira, no mundo. */

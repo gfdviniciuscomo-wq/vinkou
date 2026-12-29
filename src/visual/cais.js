@@ -5,7 +5,7 @@ import { CORRIMAO, PLACA_ILHA } from '../regras/mundo.js';
 import { sorteio } from '../regras/ruido.js';
 import { Obra, pintura, tela } from './materiais.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M4 = () => new THREE.Matrix4(), Y = V(0, 1, 0);
-const JEITO = { campo: { tabua: [0xc8955f, 0xb58658, 0xd2a26c], estaca: 0x8a6248, corda: 0xe8d6ae, topo: 0xf6ead0 }, sombria: { tabua: [0x6e5a66, 0x7d6874, 0x685462], estaca: 0x54444f, corda: 0x9a8878, topo: 0x8a7a8c } };
+const JEITO = { campo: { tabua: [0xc8955f, 0xb58658, 0xd2a26c], estaca: 0x8a6248, corda: 0xe8d6ae, topo: 0xf6ead0 }, sombria: { tabua: [0x6e5a66, 0x7d6874, 0x685462], estaca: 0x54444f, corda: 0x9a8878, topo: 0x8a7a8c }, espelhos: { tabua: [0xd9cfe6, 0xcbbfe0, 0xe6dcec], estaca: 0x9a8fc0, corda: 0xf2e6d2, topo: 0xffe2a0 } };
 
 /** Põe o cais na obra. luzes: recebe onde vão as chamas (só na Ilha Sombria). */
 export function desenharCais(obra, terra, luzes = null) {

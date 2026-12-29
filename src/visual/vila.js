@@ -3,7 +3,7 @@ import { CASAS, PEDESTAIS, SENTIMENTOS, BARRACA, POCO, LAMPIOES, BANCOS, PIER, B
 import { altura, CAVERNA } from '../regras/terreno.js';
 import { sorteio } from '../regras/ruido.js';
 import { Obra, RAMPA_FOLHA, pintura, tela, U, remendar, rochosa } from './materiais.js';
-import { DE_TOQUE } from '../toque.js'; // celular: cantos e telhas com menos recortes
+import { ENXUTO } from '../enxuto.js'; // celular: cantos e telhas com menos recortes
 
 const M4 = () => new THREE.Matrix4(), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mt = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => M4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz));
@@ -14,13 +14,13 @@ function bloco(w, h, d, c = .04) {
   const k = [w, h, d, c].map(v => v.toFixed(3)).join(); if (cache.has(k)) return cache.get(k);
   c = Math.min(c, w / 2.1, h / 2.1, d / 2.1); const s = new THREE.Shape(), x = w / 2 - c, y = h / 2 - c, q = c * .9;
   s.moveTo(-x - c + q, -y - c); s.lineTo(x + c - q, -y - c); s.quadraticCurveTo(x + c, -y - c, x + c, -y - c + q); s.lineTo(x + c, y + c - q); s.quadraticCurveTo(x + c, y + c, x + c - q, y + c); s.lineTo(-x - c + q, y + c); s.quadraticCurveTo(-x - c, y + c, -x - c, y + c - q); s.lineTo(-x - c, -y - c + q); s.quadraticCurveTo(-x - c, -y - c, -x - c + q, -y - c);
-  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * c, bevelEnabled: true, bevelThickness: c, bevelSize: c * .7, bevelOffset: -c * .7, bevelSegments: DE_TOQUE ? 1 : 2, curveSegments: DE_TOQUE ? 1 : 2 }); g.translate(0, 0, -d / 2 + c); cache.set(k, g); return g;
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * c, bevelEnabled: true, bevelThickness: c, bevelSize: c * .7, bevelOffset: -c * .7, bevelSegments: ENXUTO ? 1 : 2, curveSegments: ENXUTO ? 1 : 2 }); g.translate(0, 0, -d / 2 + c); cache.set(k, g); return g;
 }
 const arco = (w, h, d) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI); s.lineTo(-w / 2, 0); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2, curveSegments: 14 }); };
 
 function telha() { // escama arredondada
   const s = new THREE.Shape(); s.moveTo(-.2, 0); s.lineTo(.2, 0); s.lineTo(.2, .34); s.absarc(0, .34, .2, 0, Math.PI); s.lineTo(-.2, 0);
-  return new THREE.ExtrudeGeometry(s, DE_TOQUE ? { depth: .05, bevelEnabled: false, curveSegments: 4 } : { depth: .035, bevelEnabled: true, bevelSize: .012, bevelThickness: .015, bevelSegments: 1, curveSegments: 6 });
+  return new THREE.ExtrudeGeometry(s, ENXUTO ? { depth: .05, bevelEnabled: false, curveSegments: 4 } : { depth: .035, bevelEnabled: true, bevelSize: .012, bevelThickness: .015, bevelSegments: 1, curveSegments: 6 });
 }
 function casa(o, luz, c, r) {
   const T = mt(c.x, c.y, c.z, 0, c.rot), p = (g, m, cor, op) => o.por(g, T.clone().multiply(m), cor, op), { w, d, a } = c, H = 2.35;

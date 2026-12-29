@@ -1,6 +1,6 @@
 // Oficina das peças dos cantinhos: madeira com veios, nós e pontas lascadas, moirões, barris, caixotes, lã. Tudo vira uma malha só por canto.
 import * as THREE from 'three';
-import { DE_TOQUE } from '../toque.js';
+import { ENXUTO } from '../enxuto.js';
 import { RAMPA, CONTORNO, remendar } from './materiais.js';
 export const V = (x, y, z) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), S = Math.sin, C = Math.cos, TAU = Math.PI * 2;
 const qq = new THREE.Quaternion(), ee = new THREE.Euler();
@@ -37,13 +37,13 @@ export function tabua(L, H, E, r, { curva = .02, lasca = [0, 0], segs = 4 } = {}
 }
 function fechar(P, W, T) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (W) g.setAttribute('aV', new THREE.Float32BufferAttribute(W, 3)); if (T) g.setAttribute('color', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); return g; }
 /** Moirão de tronco, em pé, da base (y 0) ao alto. ponta: topo cortado em bico. */
-export function moirao(H, R, r, { lados = DE_TOQUE ? 7 : 9, segs = 4, bico = .05 } = {}) {
+export function moirao(H, R, r, { lados = ENXUTO ? 7 : 9, segs = 4, bico = .05 } = {}) {
   const P = [], W = [], T = [], an = [], tx = (r() - .5) * .05, tz = (r() - .5) * .05; for (let i = 0; i <= segs; i++) { const u = i / segs, R1 = R * (1.1 - .16 * u) * (1 + (r() - .5) * .08); an.push(Array.from({ length: lados }, (_, j) => { const a = j / lados * TAU, q = R1 * (1 + S(j * 2.4 + H * 9) * .05); return [S(a) * q + tx * S(u * 3), u * H + (i === segs ? S(a) * bico : 0), C(a) * q + tz * S(u * 3), a * R]; })); }
   const tri = (a, b, d, t) => { for (const q of [a, b, d]) { P.push(q[0], q[1], q[2]); W.push(q[1], q[3], 0); T.push(t, t, t); } };
   for (let i = 0; i < segs; i++) for (let j = 0; j < lados; j++) { const a = an[i][j], b = an[i + 1][j], k = (j + 1) % lados, d = [...an[i + 1][k]], e = [...an[i][k]]; if (!k) d[3] = e[3] = TAU * R; tri(a, d, b, i ? 1 : .86); tri(a, e, d, i ? 1 : .86); } const m = [tx * S(3), H, tz * S(3), 0]; for (let j = 0; j < lados; j++) tri(an[segs][j], an[segs][(j + 1) % lados], m, 1.5); return fechar(P, W, T);
 }
-export const torno = (pontos, lados = DE_TOQUE ? 12 : 18) => new THREE.LatheGeometry(pontos.map(([x, y]) => new THREE.Vector2(x, y)), lados);
-export const macia = (d = DE_TOQUE ? 3 : 5) => new THREE.IcosahedronGeometry(1, d);
+export const torno = (pontos, lados = ENXUTO ? 12 : 18) => new THREE.LatheGeometry(pontos.map(([x, y]) => new THREE.Vector2(x, y)), lados);
+export const macia = (d = ENXUTO ? 3 : 5) => new THREE.IcosahedronGeometry(1, d);
 /** Tubo que passa pelos pontos: cordas, varas, alças. */
 export const tubo = (pts, R, n = 12, lados = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, R, lados);
 /** Bola de lã: tufos redondos encostados, com o fundo de cada dobra mais escuro. */

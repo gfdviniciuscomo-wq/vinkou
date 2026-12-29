@@ -1,6 +1,7 @@
 // Missões, selo do chefe e a passagem de cada fase. Só dados e contas: nada de tela. A Ilha Sombria e as próximas ilhas são mais um item em FASES.
 import { ESPECIES } from '../luta/dados.js';
 import { CANTOS, ZONAS_SELVAGENS } from './mundo.js';
+import { FASE_ESPELHOS } from './espelhos.js';
 
 /** Como se ganha o Selo Dourado. Trocar aqui, a qualquer hora, não estraga jogo salvo nenhum (o que cada um já fez conta nos dois modos).
  *  'chefe': vencer o guardião. 'missoes': vencer o guardião E, em cada uma das 3 áreas, cumprir todos os pedidos da pessoa e vencer um de cada tipo.
@@ -41,6 +42,7 @@ export const FASES = [
 ];
 /** Um prêmio de missão ou de selo nunca sobe mais que isto. */
 export const NIVEIS_NO_MAXIMO = 2;
+FASES.push(FASE_ESPELHOS);
 let ordem = 0;
 for (const f of FASES) for (const a of f.areas) { a.fase = f.id; a.nome = a.pessoa.nome; a.moedas = moedasDaMissao(++ordem); a.bonus = a.moedas * BONUS; a.lugares = a.zonas.map(id => ZONAS_SELVAGENS.find(z => z.id === id)); Object.assign(a.pessoa, CANTOS.find(c => c.id === a.pessoa.canto), { id: a.id }); a.nivel = [Math.min(...a.lugares.map(q => q.nivel[0])), Math.max(...a.lugares.map(q => q.nivel[1]))]; }
 // a missão do chefe se comporta como uma área a mais, sem mato nem bônus

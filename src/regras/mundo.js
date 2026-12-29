@@ -1,6 +1,7 @@
 // O que existe no mundo e onde. O visual desenha esta lista; as regras colidem com ela.
 import { sorteio, ruido, fractal, suave } from './ruido.js';
 import { altura, inclinacao, distCaminho, distLago, distClareira, distTrilha, distArena, naIlha, LAGO, TREINO, CAVERNA, CHAO_PASTO, ILHA, LONGE, TERRAS, CHEGADA, ARENAS, TRILHAS } from './terreno.js';
+import { CANTOS_E, LUGARES_E, ZONAS_E, capimE, colisoresE, nosEspelhos } from './espelhos.js';
 
 export const SENTIMENTOS = [
   { id: 'coragem', nome: 'Coragem', cor: 0xe8432f, luz: 0xffb13d },
@@ -87,6 +88,7 @@ export const GUARDIAO = { x: CAVERNA.x, z: CAVERNA.fundo + 6, y: CAVERNA.y, rot:
 
 /** 0..1: onde fica o mato alto. */
 export function matoAlto(x, z) {
+  if (nosEspelhos(x, z)) return capimE(x, z);
   if (naIlha(x, z)) { let q = 0; for (const o of ZONAS_SELVAGENS) if (o.ilha) q = Math.max(q, suave(o.raio, o.raio * .72, Math.hypot(x - o.x, z - o.z))); return q <= 0 ? 0 : q * suave(.24, .38, ruido((x - LONGE.x) / 8 + 3, (z - LONGE.z) / 8 + 8)) * suave(2.2, 3.4, distTrilha(x, z)) * suave(.4, 2, distArena(x, z)) * suave(.9, 1.3, altura(x, z)); }
   if (Math.hypot(x - PASTO.x, z - PASTO.z) < PASTO.r + 1) return .8 * suave(.56, .66, ruido(x / 4.5 + 3, z / 4.5 + 8)) * suave(1.5, 3, PASTO.r - Math.hypot(x - PASTO.x, z - PASTO.z)) * suave(3, 5, Math.hypot(x - ENTRADA.x, z - ENTRADA.z)); // no pasto, só uns tufos: as ovelhas comem o resto
   let zona = 0; for (const q of ZONAS_SELVAGENS) zona = Math.max(zona, suave(q.raio, q.raio * .72, Math.hypot(x - q.x, z - q.z)));
@@ -204,6 +206,8 @@ for (let i = 1; i < MOIROES.length; i++) { const a = MOIROES[i - 1], b = MOIROES
 caixa(PORTAO.x, PORTAO.z, CAIS.larg + .2, .16, 0, PORTAO.y - .3, PORTAO.y + 8); const muro = COLISORES.at(-1);
 export const fecharPortao = v => { muro.y1 = v ? PORTAO.y + 8 : -99; };
 export const portaoFechado = () => muro.y1 > 0;
+// Ilha dos Espelhos: entra só agora, depois de tudo sorteado, para não mexer em nada do resto (regras/espelhos.js)
+ZONAS_SELVAGENS.push(...ZONAS_E); CANTOS.push(...CANTOS_E); COLISORES.push(...colisoresE());
 
 const CEL = 8, mapa = new Map(); let marca = 0;
 COLISORES.forEach(c => {
@@ -228,4 +232,5 @@ export const LUGARES = [
   { nome: 'Treino', x: TREINO.x, z: TREINO.z, r: 16 }, { nome: 'Caverna', x: CAVERNA.x, z: -78, r: 17 },
   { nome: 'Praia', x: 8, z: 104, r: 20 }, { nome: 'Campo Alto', x: 66, z: 44, r: 24 },
   { nome: 'Clareira do Medo', x: ARENAS[0].x, z: ARENAS[0].z, r: 9 }, { nome: 'Cratera da Raiva', x: ARENAS[1].x, z: ARENAS[1].z, r: 9 }, { nome: 'Círculo do Pesadelo', x: ARENAS[2].x, z: ARENAS[2].z, r: 9 }, { nome: 'Ilha Sombria', x: ILHA.x, z: ILHA.z, r: 46 },
+  ...LUGARES_E,
 ];

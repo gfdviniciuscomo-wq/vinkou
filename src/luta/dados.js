@@ -19,7 +19,7 @@ export const NOMES = {
 };
 export const NOME_GUARDIAO = 'Vaziúro';
 
-export const NIVEL_MAXIMO = 100;
+export const NIVEL_MAXIMO = 150;
 export const FORMAS = ['bolinha', 'filhote', 'super', 'suprema', 'ultra'];
 export const NIVEL_FORMA = [1, 15, 35, 55, 80];
 export const NIVEL_GOLPE = [1, 1, 5, 15];                  // o quarto golpe pede também a evolução
@@ -102,21 +102,21 @@ for (const [e, [sopro, detalhe, cabecada]] of Object.entries(INICIO)) {
 }
 G('coragem3', 'Roda de Brasas', 'area', 'poder', 23, 2.6, .6, 7, ef('queima', 3, .3), EU);
 G('coragem4', 'Espada de Chama', 'investida', 'ataque', 39, 5.5, .85, 11, ef('queima', 3, .2), { raio: .7 });
-G('verdade3', 'Bolha Clara', 'protecao', 'poder', 0, 0, .2, 8, ef('escudo', 2.6, .35), { cura: .07 });
+G('verdade3', 'Jato de Bolha', 'projetil', 'poder', 20, 9, .5, 5.5, ef('empurra', 0, .9), { raio: .5, vel: 9 });
 G('verdade4', 'Onda da Verdade', 'projetil', 'poder', 38, 8, .85, 11, ef('empurra', 0, 1.5), { raio: .8, vel: 8 });
-G('amizade3', 'Jardim Junto', 'protecao', 'poder', 0, 0, .3, 9, ef('escudo', 2, .5), { cura: .1 });
+G('amizade3', 'Semente Saltadora', 'projetil', 'poder', 20, 9, .5, 5.5, ef('lento', 1.2, .7), { raio: .5, vel: 9 });
 G('amizade4', 'Corrida da Matilha', 'investida', 'ataque', 38, 6, .85, 11, ef('empurra', 0, 1.5), { raio: .7 });
-G('forca3', 'Casca de Rocha', 'protecao', 'ataque', 0, 0, .2, 8, ef('escudo', 3, .3));
+G('forca3', 'Pedra Lançada', 'projetil', 'ataque', 20, 9, .5, 5.5, ef('empurra', 0, 1.3), { raio: .5, vel: 9 });
 G('forca4', 'Queda da Montanha', 'area', 'ataque', 40, 7, .95, 11.5, ef('tonto', .5), { raio: 2.2 });
 G('alegria3', 'Gargalhada', 'area', 'poder', 21, 2.7, .6, 7, ef('tonto', .5), EU);
 G('alegria4', 'Raio Pirueta', 'area', 'poder', 38, 8, .85, 11, ef('lento', 1.5, .6), { raio: 2 });
-G('liberdade3', 'Vento nas Costas', 'protecao', 'poder', 0, 0, .15, 8, ef('escudo', 2, .5), { rapido: [3.5, 1.35] });
+G('liberdade3', 'Bola de Vento', 'projetil', 'poder', 20, 9, .5, 5.5, ef('empurra', 0, 1.2), { raio: .5, vel: 9 });
 G('liberdade4', 'Furacão Solto', 'projetil', 'poder', 38, 8, .85, 11, ef('empurra', 0, 2), { raio: .85, vel: 8 });
-G('paz3', 'Manta de Nuvem', 'protecao', 'poder', 0, 0, .25, 8.5, ef('escudo', 3, .4), { cura: .05 });
+G('paz3', 'Bola de Neve', 'projetil', 'poder', 20, 9, .5, 5.5, ef('lento', 1.5, .65), { raio: .5, vel: 9 });
 G('paz4', 'Nevasca Serena', 'area', 'poder', 37, 7.5, .9, 11, ef('lento', 2, .5), { raio: 2.2 });
-G('sabedoria3', 'Cálculo Exato', 'protecao', 'poder', 0, 0, .2, 8, ef('escudo', 3, .35));
+G('sabedoria3', 'Engrenagem Veloz', 'projetil', 'poder', 20, 9, .5, 5.5, null, { raio: .5, vel: 9 });
 G('sabedoria4', 'Engrenagem Estelar', 'projetil', 'poder', 38, 8, .85, 11, null, { raio: .75, vel: 8.5 });
-G('esperanca3', 'Asas de Aurora', 'protecao', 'poder', 0, 0, .3, 9, ef('escudo', 1.8, .5), { cura: .1 });
+G('esperanca3', 'Raio de Aurora', 'projetil', 'poder', 20, 9, .5, 5.5, null, { raio: .5, vel: 9 });
 G('esperanca4', 'Amanhecer', 'area', 'poder', 38, 8, .9, 11, null, { raio: 2.2 });
 G('sonho3', 'Névoa do Sono', 'area', 'poder', 20, 6.5, .65, 7, ef('tonto', .6), { raio: 1.8 });
 G('sonho4', 'Porta da Lua', 'projetil', 'poder', 37, 8, .85, 11, ef('lento', 1.5, .6), { raio: .8, vel: 8 });

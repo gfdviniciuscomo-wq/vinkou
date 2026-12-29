@@ -104,6 +104,7 @@ const FRIGIO = [0, 1, 3, 5, 7, 8, 10], HARMONICO = [0, 2, 3, 5, 7, 8, 11], CH = 
 };
 for (const s of Object.values(CH)) for (const c of s.camadas) c.q = c.q.split(' ');
 CH.chefe = CH.raiva; // chefe sem música própria
+CH.mentira = CH.pesadelo; // a Mentira usa a música do Pesadelo, a gravada e a de reserva
 const LEVE = matchMedia('(pointer: coarse)').matches; let tensa = 0, alvoTensa = 0;
 /** Aperto da luta com o chefe, de 0 a 1. A música cresce no começo do compasso seguinte. */
 export const tensao = v => { alvoTensa = Math.max(0, Math.min(1, v || 0)); };
@@ -216,6 +217,7 @@ function sopro(t, d, f1, f2, v, q = 1.2, tipo = 'bandpass') { const f = filtro(t
 function tom(tipo, f1, f2, t, d, v) { const g = env(t, .006, d, v); g.connect(efGanho); osc(tipo, f1, t, d, g, f2); return g; }
 // voz de cada Vinkou: altura e jeito
 const VOZ = { coragem: [520, 1.35, 'square'], verdade: [700, .8, 'sine'], amizade: [600, 1.2, 'triangle'], forca: [240, .8, 'sawtooth'], alegria: [880, 1.6, 'square'], liberdade: [990, 1.4, 'triangle'], paz: [460, .92, 'triangle'], sabedoria: [420, 1.12, 'sine'], esperanca: [820, 1.25, 'sine'], sonho: [390, .7, 'sine'], vazio: [82, .6, 'sawtooth'], medo: [170, .7, 'triangle'], raiva: [105, .75, 'sawtooth'], pesadelo: [230, .6, 'sine'] };
+VOZ.mentira = [610, .8, 'triangle'];
 const E = {
   clique: t => { tom('triangle', 660, 880, t, .07, .22); }, foco: t => { tom('triangle', 520, 560, t, .04, .1); }, volta: t => { tom('triangle', 620, 420, t, .09, .2); },
   confirma: t => { nota(72, t, .15, .5); nota(79, t + .09, .3, .5); }, abre: t => { nota(67, t, .12, .35); nota(74, t + .07, .2, .35); }, nega: t => { tom('triangle', 300, 210, t, .18, .25); },

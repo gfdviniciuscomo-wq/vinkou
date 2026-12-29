@@ -8,6 +8,7 @@ export const GRAVADAS = {
   pesadelo: { arquivo: 'musicas/pesadelo.mp3', ini: 0, volta: 92.90325, v: 1, escuro: 3000 },
   guardiao: { arquivo: 'musicas/guardiao.mp3', ini: 0, volta: 123.42862, v: 1, escuro: 2600 },
 };
+GRAVADAS.mentira = GRAVADAS.pesadelo;
 const prontas = new Map(), indo = new Map();
 export const gravada = nome => prontas.get(nome);
 export const baixando = nome => indo.get(nome);

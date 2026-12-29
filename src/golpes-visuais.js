@@ -17,6 +17,7 @@ const JEITO = {
   forca: { e: [0xc06a1e, 0xffc45a], j: .8, adit: .3, nasce: true, disco: 1, brota: 'pico' }, alegria: { e: [0xc81ee0, 0xffe63a], j: .3, adit: .45, nasce: true, disco: 1 }, liberdade: { e: [0x0f9c90, 0xb6fff0], j: .7, adit: .4, nasce: false, disco: 1 },
   paz: { e: [0x4a94f0, 0xe8f8ff], j: .35, adit: .4, nasce: true, disco: -1, brota: 'gelo' }, sabedoria: { e: [0xdc921a, 0xffefae], j: .2, adit: .45, nasce: false, disco: 1 }, esperanca: { e: [0xff9a0a, 0xffe98a], j: .25, adit: .35, nasce: false, disco: 1 },
   sonho: { e: [0x7a3fe0, 0xffdf8a], j: .45, adit: .4, nasce: false, disco: -1 }, medo: { e: [0x5a1fc8, 0xc6ff3a], j: .9, adit: .3, nasce: true, disco: -1 }, raiva: { e: [0xd0200c, 0xffa03a], j: 1, adit: .45, nasce: true, disco: 1, brota: 'pico' }, pesadelo: { e: [0x1238a8, 0xff3fae], j: .8, adit: .2, nasce: true, disco: -1 },
+  mentira: { e: [0x2a9fd0, 0xffc8e6], j: .25, adit: .4, nasce: true, disco: -1, brota: 'gelo' },
 };
 const TAM = { filhote: .8, super: 1, suprema: 1.22, ultra: 1.5 }, DE_PE = new Set(['esperanca', 'alegria']), CAPE = { corte: 14, roda: 10, coroa: 10, pilar: 26, funil: 5, bolha: 3, plano: 72, mare: 3, chao: 14, fita: 8 };
 const O = new THREE.Object3D(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), EY = new THREE.Vector3(0, 1, 0), EX = new THREE.Vector3(1, 0, 0), EZ = new THREE.Vector3(0, 0, 1), V1 = new THREE.Vector3(), COR = new THREE.Color(), cor = {};
@@ -198,7 +199,7 @@ export class GolpesVisuais {
   /** O próprio Vinkou, enorme e feito de luz, atrás dele. */
   vulto(c) {
     const i = c.i, d = this.k.desenho(i), base = d?.eixo?.children.find(m => m.visible); if (!base) return; this.#semVulto(i); const g = new THREE.Group(), mt = this.mv[i], u0 = mt.uniforms; u0.a.value.copy(c.J.cores[0]); u0.b.value.copy(c.J.cores[1]); base.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(base.matrixWorld).invert(); base.traverse(o => { if (!o.isMesh || o.material.colorWrite === false) return; const m = new THREE.Mesh(o.geometry, mt); m.matrixAutoUpdate = false; m.matrix.multiplyMatrices(inv, o.matrixWorld); m.frustumCulled = false; m.renderOrder = 6; g.add(m); }); this.k.c.cena.add(g); this.vultos[i] = g;
-    const mal = /medo|raiva|pesadelo/.test(c.sent); // o chefe já é grande: o vulto dele cresce menos, para caber na tela
+    const mal = /medo|raiva|pesadelo|mentira/.test(c.sent); // o chefe já é grande: o vulto dele cresce menos, para caber na tela
     this.presa(c, () => { const u = this.eu(c), q = solta(vai(.12, .75, c.pre)), so = c.fase === 'solto' ? solta(vai(0, .35, c.s)) : 0, e = this.k.desenho(i).maior * (1 + (mal ? .6 : 1.55) * q + (mal ? .12 : .3) * so), tras = .75 * q - 1.1 * so; g.position.set(u.x - S(u.r) * tras, u.chao + .05, u.z - C(u.r) * tras); g.rotation.set(.16 * so, u.r, 0, 'YXZ'); g.scale.setScalar(e); u0.op.value = .8 * q * c.vida; u0.pe.value = u.chao; u0.alto.value = 1.8 * e; g.visible = u0.op.value > .01; }, () => this.#semVulto(i, g));
   }
   #semVulto(i, g = this.vultos[i]) { if (!g) return; g.removeFromParent(); if (this.vultos[i] === g) this.vultos[i] = null; }

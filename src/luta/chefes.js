@@ -33,9 +33,19 @@ export const CHEFES = {
     materia: { de: 'sonho', cores: [0x0a1a3c, 0x42dcff, 0xff3aa6] },
     fala: 'Você já acordou... ou ainda está dormindo? Aqui eu mando nos dois.', venceu: 'Amanheceu. E o sonho ruim sempre acaba quando amanhece.',
   },
+  // na Ilha dos Espelhos. Aparece em três: só a de verdade tem reflexo no chão (src/mentira.js)
+  mentira: {
+    nomes: ['Mentirim', 'Lorotusca', 'Fingidrel', 'Embustral', 'Falsidrena'], titulo: 'a Mentira', nivel: 140, arena: 'Salão de Espelho',
+    base: { vida: 100, ataque: 102, defesa: 102, poder: 108, velocidade: 104 }, ajuste: [1.42, 1.3],
+    golpes: ['Lorota Brilhante', 'Tropeço Fingido', 'Chuva de Cacos', 'Verdade Quebrada'],
+    luta: [2.4, [.7, 1.4], .35, .9, .08], basicos: ['giro', 'rasante', 'rolada'],
+    cores: { escura: 0x2b3a5e, cor: 0x9fd8ea, luz: 0xffd76a, fumaca: 0xffa3cf, palpebra: 0x8a4fc0 }, ui: ['#2f8ba8', '#2b3a5e', '#fff3d2'], flutua: true, pes: 0,
+    materia: { de: 'paz', cores: [0x2b3a5e, 0x9fe8f4, 0xffa3cf] },
+    fala: 'Eu sou a de verdade! Ou será que é aquela ali? Confia em mim... hihihi!', venceu: 'Está bem, eu conto: eu só tinha medo de ninguém gostar de mim de verdade.',
+  },
 };
 /** Até que forma cada chefe evolui na luta: a do nível dele (NIVEL_FORMA). É só mudar aqui. O ajuste de vida e força de cada um está acima: depois de mudar, rode testes-luta/chefes.mjs. */
-export const ATE_CHEFE = { medo: 'filhote', raiva: 'super', pesadelo: 'ultra' };
+export const ATE_CHEFE = { medo: 'filhote', raiva: 'super', pesadelo: 'ultra', mentira: 'ultra' };
 /** Parte da força que o chefe tem em cada forma, conforme a última dele. Começa mais fraco: quem chega cedo demais ainda vence uma ou duas formas e sai mais forte. xp: experiência por forma vencida. */
 export const FORCA_CHEFE = {
   filhote: { forca: [.6, 1], defesa: [.68, 1], xp: 1.2 },

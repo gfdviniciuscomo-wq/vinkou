@@ -28,10 +28,10 @@ class Remoto {
   }
   get b() { return this.sim.bolinhaDe(this.ent.id); }
   mudar(q) {
-    if (q.nome) this.nome = q.nome; if (q.marca !== undefined) this.marca = q.marca; this.p = { visual: q.visual, especie: q.especie, forma: q.forma, liberada: q.liberada, nivel: q.nivel, estado: q.estado }; let b = this.b;
+    if (q.nome) this.nome = q.nome; if (q.marca !== undefined) this.marca = q.marca; this.p = { visual: q.visual, especie: q.especie, forma: q.forma, liberada: q.liberada, nivel: q.nivel, estado: q.estado, campeao: q.campeao === 1 }; let b = this.b;
     if (!q.especie) { if (b) this.sim.remover(b.id); } else if (!b) { const e = this.ent; b = this.sim.darVinkou(e.id, { especie: q.especie, forma: q.forma, x: e.x - S(e.rumo) * .9, z: e.z - Math.cos(e.rumo) * .9 }); } else { b.especie = q.especie; b.forma = q.forma; } if (this.el) this.rotulo();
   }
-  rotulo() { const [n, s] = this.el.children; n.textContent = this.nome; const t = this.p.especie ? FAZENDO[this.p.estado] : ''; s.textContent = t; s.style.display = t ? '' : 'none'; this.el.classList.toggle('duelo', this.p.estado === ESTADO.duelo); }
+  rotulo() { const [n, s] = this.el.children; n.textContent = this.nome; const t = this.p.especie ? FAZENDO[this.p.estado] : ''; s.textContent = t; s.style.display = t ? '' : 'none'; this.el.classList.toggle('campeao', this.p.campeao); this.el.classList.toggle('duelo', this.p.estado === ESTADO.duelo); }
   posicao(p) {
     const agora = performance.now(), u = this.buf[this.buf.length - 1]; if (u && p[0] <= u[0]) { if (u[0] - p[0] < 5000) return; this.buf.length = 0; this.off = null; } // chegou fora de ordem; ou o relógio dele recomeçou
     if (u && p[0] - u[0] < 1300) this.passo += (Math.max(PASSO, p[0] - u[0]) - this.passo) * (p[0] - u[0] > this.passo ? .5 : .1); const d = agora - p[0]; this.off = this.off === null || d < this.off ? d : this.off + Math.min(2, (d - this.off) * .02); this.buf.push(p); if (this.buf.length > 14) this.buf.shift();
@@ -61,12 +61,12 @@ export class Online {
   get g() { return this.c.guardar; } get ligado() { return PODE && this.g.online !== false; } get ativo() { return !!this.rede?.dentro; }
   /** Começa (ou para) conforme a escolha do menu. Não espera por nada: o jogo já está rodando. */
   conferir() {
-    if (this.h.fase !== 'mundo') return; if (!this.ligado) { this.rede?.sair(); this.rede = null; for (const r of this.outros.values()) r.fim(); this.outros.clear(); return; } if (this.rede) return;
+    if (this.h.fase !== 'mundo') return; if (!this.ligado) { this.conv.desligar(); this.rede?.sair(); this.rede = null; for (const [id, r] of this.outros) if (r === this.duelo?.r) r.ate = 0; /* o rival só sai da tela quando a luta fechar */ else { r.fim(); this.outros.delete(id); } return; } if (this.rede) return;
     if (!idValido(this.g.aparelho, 16)) { this.g.aparelho = novoId(16); this.c.salvar(); } if (!nomeValido(this.g.usuario)) this.g.usuario = nomeSorteado(); let m = 0; for (const c of this.g.aparelho) m = Math.imul(m ^ c.charCodeAt(0), 16777619) >>> 0; this.marca = (m.toString(36) + '00000000').slice(0, 8); // aos outros vai só um resumo do ID do aparelho
     this.rede = new RedeDireta({ mundo: MUNDO, celular: DE_TOQUE, apresentar: () => ({ id: this.sessao, marca: this.marca, nome: this.g.usuario, como: this.nome || undefined, perfil: this.perfil(), p: this.posicao() }), receber: m => this.receber(m), mudou: modo => this.mudou(modo) }); this.rede.entrar();
   }
   estado() { const h = this.h; return this.duelo && h.k.ativo ? ESTADO.duelo : this.preparando ? ESTADO.duelo : h.evoluindo ? ESTADO.evolucao : h.k.ativo ? ESTADO.luta : h.ocupado ? ESTADO.conversa : this.c.menu() ? ESTADO.pausa : ESTADO.livre; }
-  perfil() { const p = this.g.progresso; return { visual: this.g.crianca || 'menino', especie: p?.especie || null, forma: formaNoMundo(p?.forma || 'bolinha'), liberada: p?.forma || 'bolinha', nivel: p?.nivel || 1, estado: this.estado() }; }
+  perfil() { const p = this.g.progresso; return { visual: this.g.crianca || 'menino', especie: p?.especie || null, forma: formaNoMundo(p?.forma || 'bolinha'), liberada: p?.forma || 'bolinha', nivel: p?.nivel || 1, estado: this.estado(), ...(this.h.campeao && { campeao: 1 }) }; }
   posicao() { const e = this.h.eu, l = [Math.round(performance.now()), dois(e.x), dois(e.y), dois(e.z), dois(e.vxr || 0), dois(e.noChao ? 0 : e.vy), dois(e.vzr || 0), dois(volta(e.rumo)), e.noChao ? 1 : 0], b = this.h.vk; if (b?.solto) l.push(dois(b.x), dois(b.z), dois(volta(b.rumo))); return l; }
 
   // ---------- o que chega ----------

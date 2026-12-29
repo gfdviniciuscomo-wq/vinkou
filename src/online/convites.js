@@ -38,6 +38,12 @@ export class Convites {
   }
   #soltar(texto) { this.aceito = null; this.o.preparando = false; if (!this.o.duelo) this.h.prender(false); if (texto) this.o.aviso(texto); }
 
+  /** O online foi desligado no menu: avisa quem espera, tira o convite da tela e ninguém fica preso. O duelo acaba na hora. */
+  desligar() {
+    const v = this.veio, a = this.aceito, d = this.o.duelo; if (v) { this.#diz(v.r, 'ocupado', { q: v.q }); this.#tirar(); } if (this.meu) { this.#diz(this.meu.r, 'cancela', { q: this.meu.q }); this.meu = null; }
+    if (a) { this.#diz(a.r, 'desiste'); this.#soltar(); } if (d && !d.d.fim) { this.#diz(d.r, 'desiste'); d.d.eu = d.d.desistiu = true; }
+  }
+
   /** Recado de outra pessoa. Nada aqui é confiável. */
   recado(r, m) {
     if (typeof m.k !== 'string') return; const d = this.o.duelo; if (d && d.r === r && m.q === undefined && ['i', 'e', 'fim', 'E'].includes(m.k) || d?.r === r && m.k === 'q') { d.d.receber(m); return; } if (m.k === 'desiste') { if (d?.r === r) d.d.desistiu = true; return; } if (!idValido(m.q, 8)) return; const nosso = this.meu?.r === r && this.meu.q === m.q;

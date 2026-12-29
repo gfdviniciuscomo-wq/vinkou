@@ -25,7 +25,7 @@ function tapete({ n, lado, meio = 0, geo, vert, frag, chave, sombra = true, pos 
   for (let i = 0; i < n; i++) { const k = ordem[i]; b.set([(k % q + r()) / q * lado, ((k / q | 0) + r()) / q * lado, r(), r()], i * 4); }
   g.setAttribute('aBase', new THREE.InstancedBufferAttribute(b, 4)); g.instanceCount = n;
   const mat = remendar(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
-    chave, cabVert: 'attribute vec4 aBase; attribute float aT; varying float vT; varying vec4 vAl; varying vec2 vRaiz;\n', cabFrag: 'varying float vT; varying vec4 vAl; varying vec2 vRaiz;\n',
+    chave, cabVert: 'attribute vec4 aBase; attribute float aT; varying float vT; varying vec4 vAl; varying vec2 vRaiz; varying vec3 vCorG; varying float vBrisa;\n', cabFrag: 'varying float vT; varying vec4 vAl; varying vec2 vRaiz; varying vec3 vCorG; varying float vBrisa;\n', // vCorG e vBrisa: iguais na folha toda, então a conta é feita nos pontos da folha e não em cada ponto da tela
     vert: {
       begin_vertex: `=vec3 transformed; { const float L=${lado.toFixed(1)};
         vec2 cc=${meio ? `uAlvo.xz+normalize(uCentro-cameraPosition.xz)*${(meio - 4).toFixed(1)}` : 'uCentro'}; vec2 w=mod(aBase.xy-cc+L*.5,L)-L*.5+cc; vec4 mp=mapaEm(w); vec2 e=abs(w-cc)/(L*.5); float some=1.-smoothstep(.78,1.,max(e.x,e.y));
@@ -33,8 +33,8 @@ function tapete({ n, lado, meio = 0, geo, vert, frag, chave, sombra = true, pos 
         ${vert}
         { float baixa=1.; if(uArena.w>0.) baixa=1.-uArena.w*mix(.9,.5,step(h,.5))*smoothstep(uArena.z+1.2,uArena.z,distance(w,uArena.xy)); ${pos} q.y*=baixa; h*=baixa; q.xz*=mix(.42,1.,baixa); }
         vec2 vv=vento(w)*v; q.xz+=vv*h*.42; q.y-=dot(vv,vv)*h*.12;
-        for(int i=0;i<2;i++){ vec3 o=i==0?uJog:uBola; float raio=i==0?.75:.42; vec2 dl=w-o.xz; float ds=length(dl); float f=smoothstep(raio,raio*.25,ds)*step(abs(o.y-alturaEm(w)),.8); q.xz+=dl/max(ds,.05)*f*v*h*.55; q.y*=1.-f*.5; }
-        transformed=vec3(w.x,alturaEm(w)-.03,w.y)+q; if(h<=0.) transformed=vec3(0.,-90.,0.); }`,
+        float solo=alturaEm(w); for(int i=0;i<2;i++){ vec3 o=i==0?uJog:uBola; float raio=i==0?.75:.42; vec2 dl=w-o.xz; float ds=length(dl); float f=smoothstep(raio,raio*.25,ds)*step(abs(o.y-solo),.8); q.xz+=dl/max(ds,.05)*f*v*h*.55; q.y*=1.-f*.5; }
+        transformed=vec3(w.x,solo-.03,w.y)+q; vCorG=vec3(0.); vBrisa=0.; if(h<=0.) transformed=vec3(0.,-90.,0.); else if(${chave === 'flores' ? 'false' : 'true'}){ vCorG=corGrama(w); vBrisa=smoothstep(.35,.9,rd(w*.07-vec2(uTempo*.42,uTempo*.2))); } }`,
     },
     frag: { normal_fragment_begin: '=vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;', color_fragment: frag },
   });
@@ -104,7 +104,7 @@ function palmeira(r) {
 
 export function criarVegetacao(S) {
   const G = new THREE.Group(), r = sorteio(31), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), k = new THREE.Color();
-  const corLamina = (ponta, f) => `{ vec3 g=corGrama(vRaiz); g=mix(g*.7,mix(g*1.08,${linear(ponta)},${f}),smoothstep(0.,.9,vT)); g*=.93+.13*vAl.x; float gv=smoothstep(.35,.9,rd(vRaiz*.07-vec2(uTempo*.42,uTempo*.2))); g*=1.+.16*gv*vT; diffuseColor.rgb=g*mix(vec3(.4,.45,.68),vec3(1.),vAl.z); }`;
+  const corLamina = (ponta, f) => `{ vec3 g=vCorG; g=mix(g*.7,mix(g*1.08,${linear(ponta)},${f}),smoothstep(0.,.9,vT)); g*=.93+.13*vAl.x; g*=1.+.16*vBrisa*vT; diffuseColor.rgb=g*mix(vec3(.4,.45,.68),vec3(1.),vAl.z); }`;
   const grama = tapete({ n: 74000, lado: 92, geo: lamina(4, r), chave: 'grama', vert: 'h=step(aBase.w,mp.b)*some*(.2+.15*aBase.z+.1*rd(w*.3)); q*=vec3(.85,h,.85); q.xz*=smoothstep(0.,.12,h);', frag: corLamina(0xcfe47a, '.14') });
   const perto = tapete({ n: 46000, lado: 27, meio: 11, geo: lamina(4, r), chave: 'perto', vert: 'h=step(aBase.w,mp.b)*some*(.17+.17*aBase.z+.09*rd(w*.3)); q*=vec3(.62,h,.62); q.xz*=smoothstep(0.,.12,h);', frag: corLamina(0xcfe47a, '.14') });
   const alto = tapete({ n: 42000, lado: 112, geo: lamina(9, r, .62), chave: 'alto', pos: 'for(int i=0;i<6;i++) baixa*=1.-.86*smoothstep(1.05,.35,distance(w,uSelv[i].xz))*step(-50.,uSelv[i].y); baixa*=mix(.22,1.,smoothstep(.7,3.4,distance(w,cameraPosition.xz))); q.xz*=mix(.45,1.,smoothstep(.8,4.,distance(w,cameraPosition.xz)));', vert: 'h=step(aBase.w*.9+.08,mp.g)*some*(.78+.34*aBase.z); q*=vec3(1.15,h,1.15); q.xz*=smoothstep(0.,.12,h);', frag: corLamina(0xf2e58a, '.42*vT') });
@@ -130,9 +130,9 @@ export function criarVegetacao(S) {
   const fol = matFolha(mapa, 'folha'), mio = pintura({ contorno: 0, fura: true });
   inst(S.arvore, casca, [...porTipo(0), ...porTipo(2)]);
   inst(S.arvore, casca, porTipo(1), null, a => .8);
-  for (const [t, b, cor, n, tam] of [[0, redonda, verdes, 38, 1.15], [2, redonda, floridas, 38, 1.1], [1, pinho, pinhos, 34, .85]]) { const l = porTipo(t); inst(copa(b, n, tam, r), fol, l, paleta(cor)); inst(miolo(b), mio, l, fMio(cor), 1, false); }
+  for (const [t, b, cor, n, tam] of [[0, redonda, verdes, 38, 1.15], [2, redonda, floridas, 38, 1.1], [1, pinho, pinhos, 34, .85]]) { const l = porTipo(t); inst(copa(b, n, tam, r), fol, l, paleta(cor)); inst(miolo(b), mio, l, fMio(cor), 1, false).userData.miolo = true; }
   const moitas = [[0, .42, 0, .72, .5], [.5, .32, .1, .5, .4], [-.42, .3, -.2, .5, .38]];
-  inst(copa(moitas, 24, .62, r), fol, MOITAS, paleta([0x6cba48, 0x8acb50, 0x58ab52, 0x7cc85c]), 1); inst(miolo(moitas), mio, MOITAS, fMio([0x6cba48]), 1, false);
+  inst(copa(moitas, 24, .62, r), fol, MOITAS, paleta([0x6cba48, 0x8acb50, 0x58ab52, 0x7cc85c]), 1); inst(miolo(moitas), mio, MOITAS, fMio([0x6cba48]), 1, false).userData.miolo = true;
   inst(palmeira(r), pintura({ lado: THREE.DoubleSide, contorno: .2 }), porTipo(3), null, 1.05);
   for (let f = 0; f < 3; f++) inst(S['pedra' + f], casca, PEDRAS.filter(p => p.forma === f), null, 1, true).material = pedraMat;
 
@@ -155,5 +155,7 @@ export function criarVegetacao(S) {
   G.add(o.malha(pintura({ lado: THREE.DoubleSide, contorno: .2 })));
   /** true: Alta. false: Leve. Número de 0 a 1: quanto do mato desenhar (celular). */
   G.userData.qualidade = alta => { for (const [m, f] of [[grama, .45], [perto, .4], [alto, .5], [flores, .55]]) m.geometry.instanceCount = Math.round(m.userData.total * (alta === true ? 1 : alta || f)); };
+  /** Celular fraco: cada folha de capim com um triângulo só, no lugar de três. */
+  G.userData.capimSimples = v => { for (const m of [grama, perto, alto]) { const g = m.geometry, u = m.userData; if (!u.cheio) { u.cheio = g.index; const I = []; for (let s = 0; s < g.attributes.position.count; s += 5) I.push(s, s + 1, s + 4); u.simples = new THREE.Uint16BufferAttribute(I, 1); } g.setIndex(v ? u.simples : u.cheio); } };
   return G;
 }

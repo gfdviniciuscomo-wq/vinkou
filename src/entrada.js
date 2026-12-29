@@ -2,7 +2,7 @@
 const ZONA = .18;
 export class Entrada {
   constructor(alvo) {
-    this.t = new Set(); this.novas = new Set(); this.mx = this.my = this.roda = 0; this.alvo = alvo; this.arrasta = false; this.antes = []; this.modo = 'teclado'; this.sensi = 1;
+    this.t = new Set(); this.novas = new Set(); this.mx = this.my = this.roda = 0; this.alvo = alvo; this.arrasta = false; this.antes = []; this.modo = 'teclado'; this.sensi = 1; this.semPulo = false; // semPulo: o botão de pular fechou uma tela e ainda não foi solto
     this.tq = { x: 0, y: 0, b: new Set(), n: new Set() }; // dedos na tela (src/toque.js): analógico e botões do controle
     addEventListener('keydown', e => { if (e.target?.tagName === 'INPUT') { if (!e.code && e.key === 'Enter') { e.preventDefault(); this.novas.add('Enter'); } if (['Enter', 'NumpadEnter', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); this.novas.add(e.code); } return; } if (['Space', 'Enter', 'NumpadEnter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (!e.repeat) this.novas.add(e.code); this.t.add(e.code); this.modo = 'teclado'; });
     addEventListener('keyup', e => this.t.delete(e.code)); addEventListener('blur', () => this.t.clear());
@@ -24,9 +24,9 @@ export class Entrada {
   ler(dt, giro) {
     const T = this.t, N = this.novas, p = this.#pad(dt), k = (...c) => c.some(x => T.has(x)), n = (...c) => c.some(x => N.has(x));
     let x = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0) + p.x + (p.b[15] ? 1 : 0) - (p.b[14] ? 1 : 0), y = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0) + p.y + (p.b[13] ? 1 : 0) - (p.b[12] ? 1 : 0); const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
-    const s = Math.sin(giro), c = Math.cos(giro), forca = Math.hypot(p.x, p.y);
+    const s = Math.sin(giro), c = Math.cos(giro), forca = Math.hypot(p.x, p.y), pulo = k('Space') || !!p.b[0]; if (!pulo) this.semPulo = false;
     const r = {
-      acao: { mx: x * c + y * s, mz: -x * s + y * c, correr: k('ShiftLeft', 'ShiftRight') || p.b[7] || forca > .92 && !k('KeyW'), pular: k('Space') || !!p.b[0], ataque: k('Digit1') || p.b[2] ? 1 : k('Digit2') || p.b[3] ? 2 : k('Digit3') || p.b[5] ? 3 : k('Digit4') || p.b[4] ? 4 : 0, interagir: k('KeyF') || !!p.b[1] },
+      acao: { mx: x * c + y * s, mz: -x * s + y * c, correr: k('ShiftLeft', 'ShiftRight') || p.b[7] || forca > .92 && !k('KeyW'), pular: pulo && !this.semPulo, ataque: k('Digit1') || p.b[2] ? 1 : k('Digit2') || p.b[3] ? 2 : k('Digit3') || p.b[5] ? 3 : k('Digit4') || p.b[4] ? 4 : 0, interagir: k('KeyF') || !!p.b[1] },
       camX: this.mx * .0024 * this.sensi + p.cx * Math.abs(p.cx) * 3.1 * dt, camY: this.my * .0021 * this.sensi + p.cy * Math.abs(p.cy) * 2.1 * dt, zoom: this.roda * .4,
       luta: { golpe: k('Digit1', 'Numpad1') || p.b[2] ? 1 : k('Digit2', 'Numpad2') || p.b[3] ? 2 : k('Digit3', 'Numpad3') || p.b[5] ? 3 : k('Digit4', 'Numpad4') || p.b[4] ? 4 : 0, mx: x * c + y * s, mz: -x * s + y * c, desviar: n('Space') || !!p.n[0], defender: n('KeyQ', 'Mouse2') || !!p.n[1], segurar: k('KeyQ', 'Mouse2') || !!p.b[1], especial: n('KeyE') || !!p.n[7], evoluir: n('KeyR') || !!p.n[6], fugir: n('KeyX') || !!p.n[8] }, agir: n('KeyF') || !!p.n[1], pula: n('Enter', 'Space', 'KeyF') || !!p.n[0], menu: n('Escape') || !!p.n[9],
       ui: { cima: n('ArrowUp', 'KeyW') || p.n[12] || p.y < -.6 && !this.uy, baixo: n('ArrowDown', 'KeyS') || p.n[13] || p.y > .6 && !this.uy, esquerda: n('ArrowLeft', 'KeyA') || p.n[14] || p.x < -.6 && !this.ux, direita: n('ArrowRight', 'KeyD', 'Tab') || p.n[15] || p.x > .6 && !this.ux, ok: n('Enter', 'NumpadEnter', 'Space') || !!p.n[0], voltar: n('Escape') || !!p.n[1] },

@@ -5,6 +5,7 @@ import { SENTIMENTOS } from '../regras/mundo.js';
 import { CHEFES } from '../luta/chefes.js';
 import { baixar, modelo } from '../carga.js';
 import { listar } from '../onde.js';
+import { emagrecer } from './enxuto.js';
 
 const loader = new GLTFLoader(), guardados = new Map(), M = THREE.MathUtils;
 /** Quais arquivos existem hoje na pasta modelos. */
@@ -16,7 +17,8 @@ function substituto(id) { // bolinha simples enquanto o modelo não existe
 }
 /** Abre o modelo uma vez só. forma: 'bolinha' ou 'filhote' (final do nome do arquivo). */
 export function buscarModelo(id, forma = 'bolinha') {
-  const k = id + '_' + forma; if (!guardados.has(k)) guardados.set(k, baixar(modelo(k)).then(b => loader.parseAsync(b, '')).then(g => g.scene, () => { guardados.delete(k); return substituto(id); })); // não veio: usa a bolinha simples e tenta de novo na próxima vez
+  const k = id + '_' + forma; if (id === 'mentira' && !guardados.has(k)) guardados.set(k, import('./mentira-corpo.js').then(m => m.corpoDaMentira(forma))); // este chefe é feito por código
+  if (!guardados.has(k)) guardados.set(k, baixar(modelo(k)).then(b => loader.parseAsync(b, '')).then(g => emagrecer(g.scene)).catch(() => { guardados.delete(k); return substituto(id); })); // não veio: usa a bolinha simples e tenta de novo na próxima vez
   return guardados.get(k);
 }
 
@@ -109,7 +111,7 @@ export class Vinkou {
   esquecer() { for (const m of this.guardados.values()) if (!m.visible || m.userData.aquece) { m.removeFromParent(); m.traverse(o => { if (o.isMesh) o.material.dispose(); }); } this.guardados.clear(); }
   #montar(base, forma) {
     const m = base.clone(), u = this.u, rijo = RIJO.has(forma);
-    m.traverse(o => { if (!o.isMesh) return; const rosto = o.name.includes('rosto') || /rosto/.test(o.material.name); o.material = vestir(o.material, u, rosto && !!o.material.map, !!this.palco, rijo); o.castShadow = !rosto; o.receiveShadow = true; if (o.material.transparent) { o.material.depthWrite = true; o.material.opacity = Math.max(.8, o.material.opacity); o.renderOrder = 2; } });
+    m.traverse(o => { if (!o.isMesh) return; const rosto = o.name.includes('rosto') || /rosto/.test(o.material.name); o.material = vestir(o.material, u, rosto && !!o.material.map, !!this.palco, rijo); this.acabamento?.(o.material, rosto); o.castShadow = !rosto; o.receiveShadow = true; if (o.material.transparent) { o.material.depthWrite = true; o.material.opacity = Math.max(.8, o.material.opacity); o.renderOrder = 2; } });
     if (!/bolinha|filhote/.test(forma)) { // formas altas de água: primeiro só a profundidade, depois a cor. Assim uma perna não aparece em retalhos por cima da outra; o manto vem por último
       const agua = []; m.traverse(o => { if (o.isMesh && o.material.transparent) agua.push(o); });
       for (const o of agua) { const n = /manto/.test(o.material.name) ? 4 : 2, f = o.clone(); f.material = vestir(o.material, u, false, !!this.palco, rijo); f.material.colorWrite = false; f.castShadow = f.receiveShadow = false; f.renderOrder = n; o.renderOrder = n + 1; o.parent.add(f); }

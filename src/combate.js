@@ -12,8 +12,10 @@ import { cores } from './interface.js';
 import { som, voz, abafar, musica, tensao, pisada, arrasto } from './som.js';
 import { EvoluirNaLuta, corpoNaLuta, nomeNaLuta } from './evoluir-luta.js';
 import { GolpesVisuais } from './golpes-visuais.js';
+import { TresMentiras } from './mentira.js';
 const M = THREE.MathUtils, S = Math.sin, painel = l => ({ ...L.painel(l), nome: nomeNaLuta(l) }), rnd = (a, b) => a + Math.random() * (b - a), PERTO = .62, lista = [];
 const SOPRO = { coragem: F.chama, verdade: F.anel, amizade: F.folha, forca: F.fumaca, alegria: F.raio, liberdade: F.espiral, paz: F.neve, sabedoria: F.roda, esperanca: F.faisca, sonho: F.estrela, vazio: F.pedra, medo: F.fumaca, raiva: F.chama, pesadelo: F.espiral };
+SOPRO.mentira = F.estrela;
 
 /** Até onde a câmera enxerga, contando também as pedras da boca da caverna. */
 function alcance(x, y, z, dx, dy, dz, max) {
@@ -32,7 +34,7 @@ export function acharLugar(x, z, r) {
   return melhor || { x, z };
 }
 export class Combate {
-  constructor(ctx) { this.c = ctx; this.ativo = false; this.bolas = new Map(); this.marcas = [ctx.magia.marca(1), ctx.magia.marca(1)]; this.roda = ctx.magia.marca(0); this.escudos = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, cor: { value: new THREE.Color() }, op: { value: 0 } }, vertexShader: 'varying vec3 n,v,p; void main(){ p=position; n=normalize(normalMatrix*normal); vec4 q=modelViewMatrix*vec4(position,1.); v=-normalize(q.xyz); gl_Position=projectionMatrix*q; }', fragmentShader: 'uniform vec3 cor; uniform float op,uTempo; varying vec3 n,v,p; void main(){ float f=1.-abs(dot(n,v)); float h=smoothstep(.9,1.,sin(p.y*16.+uTempo*4.))*.25; gl_FragColor=vec4(cor*(.12+f*f*1.6+h),op); }' })); m.visible = false; m.renderOrder = 7; ctx.cena.add(m); return m; }); this.evo = new EvoluirNaLuta(this); this.gv = new GolpesVisuais(this); ctx.sim().sistemas.push((s, dt) => this.passo(dt)); }
+  constructor(ctx) { this.c = ctx; this.ativo = false; this.bolas = new Map(); this.marcas = [ctx.magia.marca(1), ctx.magia.marca(1)]; this.roda = ctx.magia.marca(0); this.escudos = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, cor: { value: new THREE.Color() }, op: { value: 0 } }, vertexShader: 'varying vec3 n,v,p; void main(){ p=position; n=normalize(normalMatrix*normal); vec4 q=modelViewMatrix*vec4(position,1.); v=-normalize(q.xyz); gl_Position=projectionMatrix*q; }', fragmentShader: 'uniform vec3 cor; uniform float op,uTempo; varying vec3 n,v,p; void main(){ float f=1.-abs(dot(n,v)); float h=smoothstep(.9,1.,sin(p.y*16.+uTempo*4.))*.25; gl_FragColor=vec4(cor*(.12+f*f*1.6+h),op); }' })); m.visible = false; m.renderOrder = 7; ctx.cena.add(m); return m; }); this.evo = new EvoluirNaLuta(this); this.gv = new GolpesVisuais(this); this.tres = new TresMentiras(this); ctx.sim().sistemas.push((s, dt) => this.passo(dt)); }
 
   /** rede: duelo com outra pessoa { d: Duelo, rumo, nome, desistir }. As regras são as mesmas; quem avança os passos é online/duelo.js.
    *  b: ficha do rival. eb: entidade do rival. dono: entidade de quem treina o rival (ou null). */
@@ -50,7 +52,7 @@ export class Combate {
     this.de = [ea, eb, eu, dono].map(e => e && { x: e.x, y: e.y, z: e.z, rumo: e.rumo });
     this.t = 0; this.fase = 'entrada'; this.congela = 0; this.lento = 1; this.ac = 0; this.tremor = 0; this.pose = [{}, {}]; this.av = [0, 0]; this.dor = [0, 0]; this.giro = [0, 0]; this.pend = {}; this.ordemT = 0; this.preparos = [null, null]; this.foco = 0; this.camM = null; this.vitoria = -1; this.primeira = primeira; this.licao = primeira ? 1 : 0; this.usou = new Set(); this.mov = { mx: 0, mz: 0, segurar: false }; this.tapa = [null, null]; this.reb = new Map(); this.andou = 0; this.tDica = 0; this.ativo = true; this.perigo = 0; this.res = null; this.calor = 0; this.sujo = false;
     const sx2 = L.barraXp(progresso), pa = L.painel(l[0]), pb = L.painel(l[1]); this.ui = this.c.ui; this.ui.abrirLuta({ ...pa, especie: ea.especie, xp: sx2.parte }, { ...pb, especie: chefe ? 'vazio' : b.especie, chefe: chefe || this.mal }, { fugir: b.tipo === 'selvagem' || this.mal || !!rede, sair: rede ? 'Desistir' : 'Fugir', ordem: o => Object.assign(this.pend, o) });
-    if (this.mal) musica(b.especie); tensao(0); this.pe = 0; voz(ea.especie, 'oi'); setTimeout(() => voz(this.especies[1], 'oi'), 350); return new Promise(ok => { this.pronto = ok; });
+    this.tres.comecar(); if (this.mal) musica(b.especie); tensao(0); this.pe = 0; voz(ea.especie, 'oi'); setTimeout(() => voz(this.especies[1], 'oi'), 350); return new Promise(ok => { this.pronto = ok; });
   }
   desenho(i) { return this.c.desenhos.get(this.ents[i].id); }
   /** Põe na tela a forma que as regras dizem que o lutador tem agora. O guardião tem um corpo só: cresce. */
@@ -74,6 +76,7 @@ export class Combate {
     }
     for (const q of this.quem) if (q) this.acompanhar(q, dt); this.outros.forEach((o, i) => { this.gente[i].x = o.e.x; this.gente[i].z = o.e.z; }); this.afastar();
     if (this.congela > 0) { this.congela -= dt; if (!this.rede) return; } if (this.rede && this.fase === 'luta') this.lento = 1; /* a paradinha do impacto é só na tela: o outro aparelho não para */ if (this.lento < .1 && (this.pend.desviar || this.pend.defender)) this.lento = 1; this.ac += this.lento; if (this.ac < 1) return; this.ac -= 1;
+    if (this.fase === 'luta' && this.tres.passo(dt)) return; // a Mentira se misturou com as cópias: a luta espera
     if (this.fase === 'luta') {
       const l = this.luta.lutadores, o = this.pend; this.pend = {}; const p = L.painel(l[0]);
       for (const [k, q] of [['golpe', o.golpe], ['especial', o.especial && 'e']]) if (q) { const ok = k === 'golpe' ? p.golpes[q - 1]?.pronto >= 1 : p.vinculo >= 1; if (!ok && this.seguro !== q) { this.ui.apertou(q, false); som('nega'); } this.seguro = q; } if (!o.golpe && !o.especial) this.seguro = null; if (o.evoluir && p.evo !== null && p.evo < 1) { this.ui.apertou('v', false); som('nega'); }
@@ -122,12 +125,12 @@ export class Combate {
   parar(n, texto) { this.licao = n; this.lento = .06; this.tLicao = this.t; this.ui.dica(texto, 4, 'lado'); }
   seguir(texto) { this.licao++; this.tDica = 0; this.lento = 1; if (texto) this.ui.dica(texto, 5, 'lado'); }
   /** Fecha a luta e devolve tudo ao normal. */
-  fechar() { const longe = this.dono && !this.guardou && this.dono.x0 !== undefined && Math.hypot(this.dono.x - this.dono.x0, this.dono.z - this.dono.z0) > 7; this.guardou = true;
+  fechar() { this.tres.fim(); const longe = this.dono && !this.guardou && this.dono.x0 !== undefined && Math.hypot(this.dono.x - this.dono.x0, this.dono.z - this.dono.z0) > 7; this.guardou = true;
     if (longe) for (const e of [this.dono, this.eb]) { this.c.magia.brilhos(e.x, e.y + .4, e.z, 0xfff0b0, 14); const r = Math.atan2(this.eu.x - e.x0, this.eu.z - e.z0); let k = 2.5; while (k > .2 && !pisavel(e.x0 + S(r) * k, e.z0 + Math.cos(r) * k, chao(e.x0, e.z0, 50), .3, 1.3)) k -= .3; e.x = e.x0 + S(r) * Math.max(0, k); e.z = e.z0 + Math.cos(r) * Math.max(0, k); e.y = chao(e.x, e.z, chao(e.x0, e.z0, 50)); } // a luta foi parar longe: eles voltam para casa
     arrasto(null); this.ativo = false; this.rede = null; this.espera = false; for (const b of this.bolas.values()) b.fim(); this.bolas.clear(); for (const m of [...this.marcas, this.roda, ...this.escudos]) m.visible !== undefined ? m.visible = false : m.some(); this.ui.fecharLuta(); this.ui.escuro(false); this.evo.esconder(); this.gv.fim(); clearTimeout(this.tno); this.c.noite(0); this.ents.forEach((e, i) => { const d = this.c.desenhos.get(e.id), f0 = this.forma0[i]; if (d) { d.pose = null; d.humor = null; d.maior = 1; if (d.u?.uSil) d.u.uSil.value = d.u.uBrasa.value = 0; } if (this.chefe && i) return; if (e.forma !== f0) { e.forma = f0; d?.trocar?.(e.especie, f0, true); this.c.magia.brilhos(e.x, e.y + .3, e.z, MAGIA[this.especies[i]].luz, 18, .3); } d?.esquecer?.(); }); /* volta a ser bebê */ this.ea.solto = false; this.ea.trilha.length = 0; U.uArena.value.w = 0; }
 
   evento(e) {
-    const { magia: g, ui } = this.c, i = e.lado, l = this.luta.lutadores, sent = i === undefined ? null : this.especies[i], gol = e.golpe ? L.GOLPES[e.golpe] : null, d = i === undefined ? null : this.c.desenhos.get(this.ents[i].id), m = i === undefined ? null : this.meio(i), novo = this.gv.tem(gol); this.gv.evento(e, gol);
+    const { magia: g, ui } = this.c, i = e.lado, l = this.luta.lutadores, sent = i === undefined ? null : this.especies[i], gol = e.golpe ? L.GOLPES[e.golpe] : null, d = i === undefined ? null : this.c.desenhos.get(this.ents[i].id), m = i === undefined ? null : this.meio(i), novo = this.gv.tem(gol); this.gv.evento(e, gol); this.tres.evento(e);
     if (e.tipo === 'ordem') {
       const nome = e.ordem === 'desvia' ? 'Rola!' : gol.nome + '!', tr = i ? this.dono : this.eu;
       if (tr) { if (e.ordem !== 'especial') ui.balao(nome, tr.x, tr.y + (tr.alto || 1.45), tr.z, e.ordem === 'especial' ? 1.7 : 1.15); this.c.desenhos.get(tr.id)?.gesto?.(i ? 'chamar' : 'levantar'); }
@@ -234,7 +237,7 @@ export class Combate {
     if (L.CHEFES[id]?.flutua) { arrasto(id, v, n / 4); return; } if (v < .35) return; const pe = this.chefe || this.fil[1] ? Math.floor((d.fase || 0) / Math.PI + .5) : Math.floor((this.pf?.[1] || 0) / Math.PI); if (pe !== this.pe) { this.pe = pe; pisada(id, this.chefe ? 1 : n * .2); }
   }
   quadro(dt) {
-    if (!this.ativo) return; const v = this.congela > 0 ? dt * .12 : dt * Math.max(.25, this.lento), l = this.luta.lutadores; this.posar(0, v); this.posar(1, v); this.evo.quadro(v); this.gv.quadro(v); this.sonsDoChefe(dt);
+    if (!this.ativo) return; const v = this.congela > 0 ? dt * .12 : dt * Math.max(.25, this.lento), l = this.luta.lutadores; this.posar(0, v); this.posar(1, v); this.evo.quadro(v); this.gv.quadro(v); this.tres.quadro(dt); this.sonsDoChefe(dt);
     this.calor = Math.min(1, this.calor + dt * 1.4) * (this.fase === 'fim' && this.t - this.tf > 1.2 ? .9 : 1); { const [a, b] = this.ents, u = U.uArena.value, x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, r = Math.max(this.chefe ? 7 : 4.6, Math.hypot(a.x - b.x, a.z - b.z) / 2 + 2.6), k = this.mato ? 1 - Math.exp(-5 * dt) : 1; this.mato = true; u.set(u.x + (x - u.x) * k, u.y + (z - u.y) * k, u.z + (r - u.z) * k, Math.min(1, this.calor)); } // o mato abaixa em volta deles
     // avisos de golpe no chão
     let perigo = false; this.preparos.forEach((p, i) => { const m = this.marcas[i]; if (!p || l[i].estado !== 'preparo' || p.basico || p.visual === 'protecao') { m.some(); return; } const [x, z] = this.W(l[i].alvoX, l[i].alvoZ), r = Math.max(.42, p.raio * this.K + (p.visual === 'area' ? .12 : .3)), q = 1 - l[i].t / l[i].total; if (i) perigo = true; m.por(x, z, r, i ? p.semRebate ? 0xa02cff : 0xff3a1c : MAGIA[this.especies[0]].luz, q, i ? .9 : .4); });
@@ -262,7 +265,7 @@ export class Combate {
     if (parede(o.x + dx * al, o.z + dz * al)) al = Math.min(al, livre);
     // sem espaço para trás: sobe e olha de cima, em vez de grudar nos dois
     const aperta = Math.max(0, (big ? 4.2 : 2.3) - al) * .95, sobe = aperta > .02 ? Math.max(0, alcance(o.x + dx * al, o.y + dy * al - .5, o.z + dz * al, 0, 1, 0, aperta + .8) - .85) : 0;
-    this.tremor = Math.max(0, this.tremor - dt * 2.4); const tr = this.tremor ** 2 * (big ? .13 : .075), n = q => S(t * 71 + q) * .6 + S(t * 113 + q * 2.3) * .4; cam.position.set(o.x + dx * al + n(1) * tr, o.y - .15 + dy * al + sobe + n(2) * tr, o.z + dz * al + n(3) * tr); const ol = M.clamp(aperta / 3, 0, .7); cam.lookAt(M.lerp(m.x, a.x, ol) + n(4) * tr * .6, M.lerp(m.y + (big ? .1 : -m.d * .055), a.y + .2, ol) + n(5) * tr * .6, M.lerp(m.z, a.z, ol)); cam.rotateZ(n(6) * tr * .25); U.uAlvo.value.set(m.x, m.y + .2, m.z); return this.gv.lente(cam, 44, dt);
+    this.tremor = Math.max(0, this.tremor - dt * 2.4); const tr = this.tremor ** 2 * (big ? .13 : .075), n = q => S(t * 71 + q) * .6 + S(t * 113 + q * 2.3) * .4; cam.position.set(o.x + dx * al + n(1) * tr, o.y - .15 + dy * al + sobe + n(2) * tr, o.z + dz * al + n(3) * tr); const ol = M.clamp(aperta / 3, 0, .7); cam.lookAt(M.lerp(m.x, a.x, ol) + n(4) * tr * .6, M.lerp(m.y + (big ? .1 : -m.d * .055), a.y + .2, ol) + n(5) * tr * .6, M.lerp(m.z, a.z, ol)); cam.rotateZ(n(6) * tr * .25); U.uAlvo.value.set(m.x, m.y + .2, m.z); this.tres.camera(cam); return this.gv.lente(cam, 44, dt);
   }
   /** De onde sai a linha da câmera: o meio dos dois, a não ser que uma casa ou um morro esteja bem ali. */
   origem(m) { const [a, b] = this.ents, y = m.y + .5; for (const p of [m, { x: M.lerp(a.x, m.x, .5), z: M.lerp(a.z, m.z, .5) }]) if (!parede(p.x, p.z) && altura(p.x, p.z) < y + .6) return { x: p.x, y: Math.max(y, altura(p.x, p.z) + .45), z: p.z }; return { x: a.x, y: a.y + .6, z: a.z }; }

@@ -55,7 +55,7 @@ export function golpePerto(eu, ele, o, dt) {
   const id = m.basico; m.basico = null; m.pausa = entre(m, ...j.pausa) + .15; return id;
 }
 /** Chance de o rival rebater, conforme a força dele. */
-const TAPA = { selvagem: n => .02 + n * .006, visitante: n => .06 + n * .011, guardiao: () => .16, chefe: n => Math.min(.3, .08 + n * .006), jogador: () => 0 };
+const TAPA = { selvagem: n => .02 + n * .006, visitante: n => .06 + n * .011, guardiao: () => .16, rival: () => .16, chefe: n => Math.min(.3, .08 + n * .006), jogador: () => 0 };
 
 /** O corpo: devolve { mx, mz, desviar, defender, usar } em que usar é o golpe a começar agora (ou null). */
 export function instinto(luta, eu, ele, dt) {
@@ -109,6 +109,7 @@ export function instinto(luta, eu, ele, dt) {
 
 // ---- Treinadores automáticos ----
 // desvio e rebate: chance de rolar ou rebater um golpe anunciado; erro: quanto erra o tempo (s); pausa: entre ordens (s);
+// atento: vê também os golpes médios. Os cinco rivais trazem o perfil deles pronto (regras/rivais.js).
 // escolhe: chance de mandar o melhor golpe; abertura: chance de esperar a guarda abrir; mexe: quanto anda (só jogador).
 export const PERFIS = {
   visitante: { desvio: .2, rebate: 0, erro: .17, pausa: [2.4, 4.5], escolhe: .4, abertura: .1 },
@@ -125,11 +126,11 @@ function passear(luta, eu, ele, m, dt, perfil, p, o) {
   else { const f = Math.max(-1, Math.min(1, (d - 1.9) * 1.2)), l = .5 * m.lado; x = dx / d * f - dz / d * l; z = dz / d * f + dx / d * l; }
   const n = Math.max(1, Math.hypot(x, z)); o.mx = x / n; o.mz = z / n;
 }
-export function treinar(luta, lado, m, dt = 1 / 60, perfil = PERFIS[m.perfil]) {
+export function treinar(luta, lado, m, dt = 1 / 60, perfil = PERFIS[m.perfil] || m.perfil) {
   const eu = luta.lutadores[lado], ele = luta.lutadores[1 - lado], gente = eu.tipo === 'jogador', o = { golpe: 0, desviar: false, defender: false, segurar: false, mx: 0, mz: 0, especial: false, fugir: false };
   if (gente && eu.evo >= 100 && eu.liberada !== eu.forma) { o.evoluir = true; return o; }
   m.pausa -= dt;
-  const p = perigo(luta, eu, ele), g = p && GOLPES[p.golpe], conta = p && (gente ? !g.basico : p.forte);
+  const p = perigo(luta, eu, ele), g = p && GOLPES[p.golpe], conta = p && (gente || perfil.atento ? !g.basico : p.forte);
   if (gente) passear(luta, eu, ele, m, dt, perfil, p, o);
   if (conta && p.id !== m.visto) {
     m.visto = p.id; const s = sortear(m), rola = perfil.desvio + (g.semRebate ? perfil.rebate || 0 : 0);

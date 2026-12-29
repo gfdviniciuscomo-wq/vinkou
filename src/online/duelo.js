@@ -5,7 +5,7 @@
 import * as L from '../luta/index.js';
 import { chaoDaLuta } from '../luta/chao.js';
 import { DUELISTAS } from '../regras/mundo.js';
-import { inteiro, num, objeto } from './mensagens.js';
+import { inteiro, lugar, num, objeto } from './mensagens.js';
 
 export const ESPERA = 3, FRENTE = 30, CORPO = { raio: .21, alto: .6 };   // meu comando vale 3 passos depois (50 ms), nos dois aparelhos; no máximo 30 passos à frente do que chegou
 const GUARDA = 240, MUDO = 9000, JUIZ = 30, PI2 = Math.PI * 2, ESTADOS = ['livre', 'preparo', 'investida', 'salto', 'recuo', 'defesa', 'desvio', 'tonto', 'caido', 'fase'];
@@ -57,10 +57,10 @@ export class Duelo {
   receber(m) {
     if (!objeto(m) || this.fim || this.queda) return;
     if (m.k === 'i') {
-      if (!inteiro(m.s, 0, 20000) || !inteiro(m.n, 0, 20000) || !inteiro(m.a, 0, 20000) || !num(m.v, -400, 400) || !Array.isArray(m.l) || m.l.length > 64 || !m.l.every(x => inteiro(x, 0, 131071))) return; const u = this.luta; if (m.n > this.tem || m.n + m.l.length > u.passo + 400) return; this.ouvi = this.agora(); if (m.a <= u.passo + ESPERA) this.viu = Math.max(this.viu, m.a);
+      if (!inteiro(m.s, 0, 1e6) || !inteiro(m.n, 0, 1e6) || !inteiro(m.a, 0, 1e6) || !num(m.v, -400, 400) || !Array.isArray(m.l) || m.l.length > 64 || !m.l.every(x => inteiro(x, 0, 131071))) return; const u = this.luta; if (m.n > this.tem || m.n + m.l.length > u.passo + 400) return; this.ouvi = this.agora(); if (m.a <= u.passo + ESPERA) this.viu = Math.max(this.viu, m.a);
       this.frente += (u.passo - m.s - this.frente) * .1; this.delas = m.v; m.l.forEach((x, i) => { const n = m.n + i; if (n < this.tem) return; this.dele.set(n, x); this.tem = n + 1; if (n < u.passo && this.usei.get(n) !== x) this.errado = Math.min(this.errado, n); });
-    } else if (this.lado === 1 && m.k === 'e') { if (inteiro(m.p, 0, 20000) && inteiro(m.r, -2147483648, 2147483647) && Array.isArray(m.l) && m.l.length === 2 && m.l.every(q => Array.isArray(q) && q.length === 7 && q.every(x => num(x, -1e5, 1e5)))) this.juiz = m; }
-    else if (this.lado === 1 && m.k === 'fim') { if (inteiro(m.p, 0, 20000) && (m.v === 0 || m.v === 1) && ['vida', 'tempo'].includes(m.m)) { this.juizFim = { v: m.v, m: m.m, p: m.p, t: this.agora() }; this.ouvi = this.agora(); } }
+    } else if (this.lado === 1 && m.k === 'e') { if (inteiro(m.p, 0, 1e6) && inteiro(m.r, -2147483648, 2147483647) && Array.isArray(m.l) && m.l.length === 2 && m.l.every(q => Array.isArray(q) && q.length === 7 && q.every(x => num(x, -1e5, 1e5)))) this.juiz = m; }
+    else if (this.lado === 1 && m.k === 'fim') { if (inteiro(m.p, 0, 1e6) && (m.v === 0 || m.v === 1) && ['vida', 'tempo'].includes(m.m)) { this.juizFim = { v: m.v, m: m.m, p: m.p, t: this.agora() }; this.ouvi = this.agora(); } }
     else if (this.lado === 0 && m.k === 'q') { const t = this.agora(); if (t - this.pediu > 300) { this.pediu = t; this.enviar({ k: 'E', ...this.#inteiro(this.certo) }); } }
     else if (this.lado === 1 && m.k === 'E') this.#adotar(m);
   }
@@ -74,10 +74,10 @@ export class Duelo {
   #inteiro(n) { const f = this.#em(n), a = v => typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v ?? null, ks = this.#chaves(); return { p: n, r: f.r, x: f.proximo, l: this.#canon(f.l).map(l => [ks.map(k => a(l[k])), l.recargas.map(a), Object.keys(l.instinto).sort().map(k => a(l.instinto[k]))]), t: f.p.map(q => ({ ...q, de: this.lado ? 1 - q.de : q.de })).slice(0, 12), c: this.#canon(f.c).map(c => c.map(a)) }; }
   /** O juiz mandou a luta inteira: confere campo por campo, troca a daquele passo e refaz o que veio depois. */
   #adotar(m) {
-    const u = this.luta, f = inteiro(m.p, 0, 20000) && this.fotos.get(m.p), ks = this.#chaves(); if (!f && m.p !== u.passo || !inteiro(m.r, -2147483648, 2147483647) || !inteiro(m.x, 1, 1e6) || !Array.isArray(m.l) || m.l.length !== 2 || !Array.isArray(m.c) || m.c.length !== 2 || !Array.isArray(m.t) || m.t.length > 12) return; if (!f) this.#foto(); const alvo = this.fotos.get(m.p);
+    const u = this.luta, f = inteiro(m.p, 0, 1e6) && this.fotos.get(m.p), ks = this.#chaves(); if (!f && m.p !== u.passo || !inteiro(m.r, -2147483648, 2147483647) || !inteiro(m.x, 1, 1e6) || !Array.isArray(m.l) || m.l.length !== 2 || !Array.isArray(m.c) || m.c.length !== 2 || !Array.isArray(m.t) || m.t.length > 12) return; if (!f) this.#foto(); const alvo = this.fotos.get(m.p);
     const liberada = u.lutadores[0].liberada, vale = (meu, v, k) => k === 'golpe' || k === 'ordem' ? v === null || typeof v === 'string' && Object.hasOwn(L.GOLPES, v) : k === 'estado' ? ESTADOS.includes(v) : k === 'forma' ? L.FORMAS.includes(v) && L.FORMAS.indexOf(v) <= L.FORMAS.indexOf(liberada) : k === 'evoFalta' ? inteiro(v, 0, 4) : k === 'evoT' ? num(v, 0, 9) : typeof meu === 'boolean' ? typeof v === 'boolean' : typeof meu === 'number' ? num(v, -1e7, 1e10) || k === 'r' && inteiro(v, -2147483648, 2147483647) : v === null || typeof v === 'string' && v.length < 24 || num(v, -1e7, 1e7), novos = [];
     for (const [i, q] of this.#canon(m.l).entries()) { const l = copia(alvo.l[i]), ki = Object.keys(l.instinto).sort(); if (!Array.isArray(q) || !Array.isArray(q[0]) || q[0].length !== ks.length || !vale('', q[0][ks.indexOf('forma')], 'forma')) return; L.vestirForma(l, q[0][ks.indexOf('forma')]); if (!Array.isArray(q[1]) || q[1].length > 4 || q[1].length !== l.recargas.length || !q[1].every(v => num(v, 0, 60)) || !Array.isArray(q[2]) || q[2].length !== ki.length) return; if (!ks.every((k, j) => vale(l[k], q[0][j], k)) || !ki.every((k, j) => vale(l.instinto[k], q[2][j], k))) return; ks.forEach((k, j) => { l[k] = q[0][j]; }); l.recargas = [...q[1]]; ki.forEach((k, j) => { l.instinto[k] = q[2][j]; }); l.vida = Math.min(l.vida, l.vidaMax); novos.push(l); }
-    if (!m.c.every(c => Array.isArray(c) && c.length === 3 && c.every(v => num(v, -300, 300))) || !m.t.every(q => objeto(q) && Object.hasOwn(L.GOLPES, q.golpe) && (q.de === 0 || q.de === 1) && ['id', 'golpeN', 'x', 'z', 'dx', 'dz', 'vel', 'raio', 'resta'].every(k => num(q[k], -1e6, 1e6)))) return;
+    if (!m.c.every(c => Array.isArray(c) && c.length === 3 && lugar(c[0], c[2]) && num(c[1], -30, 80)) || !m.t.every(q => objeto(q) && Object.hasOwn(L.GOLPES, q.golpe) && (q.de === 0 || q.de === 1) && ['id', 'golpeN', 'x', 'z', 'dx', 'dz', 'vel', 'raio', 'resta'].every(k => num(q[k], -1e6, 1e6)))) return;
     alvo.l = novos; alvo.r = m.r; alvo.proximo = m.x; alvo.fim = null; alvo.c = this.#canon(m.c).map(c => [...c]); alvo.p = m.t.map(q => { const o = { mandado: !!q.mandado, de: 1 - q.de, golpe: q.golpe }; for (const k of ['id', 'golpeN', 'x', 'z', 'dx', 'dz', 'vel', 'raio', 'resta']) o[k] = q[k]; if (q.rebatido === true && num(q.voo, 0, 99)) { o.rebatido = true; o.voo = q.voo; } if (q.passou === true) o.passou = true; return o; });
     this.consertos = (this.consertos || 0) + 1; if (m.p < u.passo) this.errado = Math.min(this.errado, m.p); else this.#volta(m.p);
   }

@@ -5,7 +5,7 @@ import { RAIO_FORMA, calcularDano, criarFicha, vestirForma } from './ficha.js';
 import { sortear, entre } from './acaso.js';
 import { golpeForte, golpePerto, guardaAberta, instinto, novoInstinto, novoTreinador, perigo, rotaDeFuga, treinar } from './ia.js';
 
-export const DT = 1 / 60, TEMPO_LIMITE = 120;
+export const DT = 1 / 60;
 // Não há limite no chão. Só a distância entre os dois: a partir de solta, quem se afasta vai perdendo passo até parar em fim.
 export const LACO = { solta: 6.3, fim: 8.6 };
 // recarga: só para o rival. O jogador rola quando quiser. guarda: aperto feito antes da hora ainda vale por esse tempo.
@@ -22,7 +22,7 @@ function criarLutador(d, lado, semente) {
     recargas: f.golpes.map(() => 0), recDesvio: 0, recInstinto: 0, querRola: 0, rolaX: 0, rolaZ: 0, querDefesa: 0, rebate: 0, recRebate: 0, esperou: 0, estado: 'livre', t: 0, total: 0, golpe: null, golpeN: 0, mandado: false, travado: false,
     alvoX: 0, alvoZ: 0, dirX: 0, dirZ: 1, imune: 0, escudo: 0, escudoPassa: 1, escudoMandado: false, lento: 0, lentoVal: 1, rapido: 0, rapidoVal: 1, queima: 0, queimaDano: 0, firme: 0,
     ordem: null, ordemT: 0, ordemMandada: false, desvioMandado: 0, vinculo: 0, evo: 0, evoT: 0, evoFalta: 0, querEvo: false, fase: 1, instinto: novoInstinto(semente),
-    treinador: ['visitante', 'guardiao', 'chefe'].includes(f.tipo) ? novoTreinador(f.tipo, semente ^ 0x77A1) : null };
+    treinador: ['visitante', 'guardiao', 'chefe', 'rival'].includes(f.tipo) ? novoTreinador(f.perfil || f.tipo, semente ^ 0x77A1) : null };
 }
 
 /** centro: ponto do começo no mundo; obstaculos opcionais [{x,z,r}]; rumo: direção do jogador para o rival.
@@ -58,9 +58,12 @@ function vincular(luta, l, quanto) {
 const boaOrdem = (luta, l, motivo) => { emitir(luta, 'boaOrdem', l, { motivo }); vincular(luta, l, VINCULO.boaOrdem); };
 
 /** Luta comprida esquenta: depois de 35 s (contados de novo quando um rival evolui) todo golpe vai ficando mais forte, dos dois lados. */
-const calorDe = tempo => 1 + Math.max(0, tempo - 35) * .03;
+const calorDe = tempo => 1 + Math.min(85, Math.max(0, tempo - 35)) * .03; // para de crescer aos 2 minutos: luta longa não vira golpe único
+/** Os cinco rivais seguem a luta inteira, com todas as formas: quem está atrás bate mais forte e quem está na frente se descuida, dos dois lados. Assim a luta fica apertada até o fim. */
+const frente = (l, ele) => { const n = FORMAS.indexOf(l.liberada) + 1; return ele.vida / ele.vidaMax - (n - 1 - FORMAS.indexOf(l.forma) + l.vida / l.vidaMax) / n; }, EMBALO = 3.2;
+const embalo = (de, para) => de.tipo === 'rival' ? Math.max(.3, Math.min(2.6, 1 + EMBALO * frente(de, para))) : Math.max(.35, Math.min(3, 1 - EMBALO * frente(para, de)));
 /** O guardião bate mais forte em quem está ganhando e mais fraco em quem está perdendo: a luta fica disputada. */
-const emocao = (de, para) => de.tipo !== 'guardiao' ? 1 : Math.max(.55, Math.min(1.6, 1 + EMOCAO * (para.vida / para.vidaMax - de.vida / de.vidaMax)));
+const emocao = (de, para) => de.tipo === 'rival' || para.tipo === 'rival' ? embalo(de, para) : de.tipo !== 'guardiao' ? 1 : Math.max(.55, Math.min(1.6, 1 + EMOCAO * (para.vida / para.vidaMax - de.vida / de.vidaMax)));
 
 const regraDe = l => EVOLUIR[l.tipo] || EVOLUIR.rival;
 function ferir(luta, l, dano) {
@@ -318,7 +321,7 @@ export function avancar(luta, ordens = []) {
   if (p.vida <= 0 || q.vida <= 0) {
     const v = p.vida <= 0 && q.vida <= 0 ? (sortear(luta) < .5 !== !!luta.espelho ? 0 : 1) : p.vida <= 0 ? 1 : 0, c = luta.lutadores[1 - v];
     c.estado = 'caido'; c.golpe = null; emitir(luta, 'caiu', c); terminar(luta, v, 'vida');
-  } else if (luta.tempo - luta.desde >= TEMPO_LIMITE) terminar(luta, luta.espelho ? q.vida / q.vidaMax > p.vida / p.vidaMax ? 1 : 0 : p.vida / p.vidaMax > q.vida / q.vidaMax ? 0 : 1, 'tempo');   // só fugir não vence
+  } // sem limite de tempo (dono, 29/12): a luta só acaba quando a vida de alguém acabar
   return luta;
 }
 

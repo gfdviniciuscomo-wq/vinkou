@@ -25,6 +25,8 @@ const ALTO_GENTE = { duelista_3: 1.2, duelista_2: 1.85, duelista_1: 1.6, duelist
 const CAMPO = FASES[0]; // a fase que o portão do cais fecha
 const BOCA = { x: GUARDIAO.x, z: -67 };
 
+/** O que "começar de novo" não apaga: ajustes de tela, som e rede deste aparelho, e o nome já digitado (só para sugerir). */
+const FICA = new Set(['qualidade', 'degrau', 'degrauPC', 'automaticaPC', 'volume', 'online', 'aparelho', 'usuario']);
 const tarefaEmTexto = s => ({ vencer: `Vença ${s.de} selvagens`, seguidas: `Vença ${s.de} seguidas sem perder`, tipos: `Vença ${s.de} tipos diferentes`, chefe: 'Vença o guardião da caverna' })[s.tipo];
 export class Historia {
   constructor(ctx, combate) {
@@ -51,7 +53,15 @@ export class Historia {
   titulo() { this.fase = 'titulo'; musica('vila'); const q = this.g, b = [...document.querySelectorAll('#abre .bts button')]; b[0].style.display = q.crianca ? '' : 'none'; const l = b.filter(x => x.style.display !== 'none'); b[0].onclick = () => this.continuar(); b[1].onclick = () => this.novo(); this.ui.camada('#abre', true); this.ui.focar(l); this.camera = cam => { const a = S(this.t * .16) * .3; cam.position.set(S(a) * 5.1, 4.3 + S(this.t * .23) * .08, Math.cos(a) * 5.1); cam.lookAt(0, 3.98, 0); return 46; }; }
   async novo() {
     som('confirma'); if (this.g.crianca && this.p) { this.ui.camada('#abre', false); const r = await this.ui.perguntar({ texto: `Começar de novo apaga o jogo salvo, com ${this.nome()} no nível ${this.p.nivel}. Quer mesmo?`, botoes: ['Não, voltar', 'Sim, começar de novo'], voltar: 0 }); if (r === 0) return this.titulo(); }
-    this.ui.camada('#abre', false); for (const k of ['crianca', 'nome', 'apelido', 'progresso', 'colorido', 'pos', 'duelos', 'dicas', 'fim', 'lutas', 'fases', 'moedas', 'passagem']) delete this.g[k]; this.c.salvar(); this.escolher();
+    this.ui.camada('#abre', false); this.apagarTudo(); this.escolher();
+  }
+  /** Apaga o jogo salvo inteiro, também o que ainda for inventado depois. Só ficam os ajustes do aparelho (FICA). */
+  apagarTudo() { for (const k of Object.keys(this.g)) if (!FICA.has(k)) delete this.g[k]; this.c.salvar(); }
+  /** "Começar do zero", no menu de pausa. A página recomeça limpa, direto na escolha da criança: nada do mundo antigo continua vivo para gravar por cima. */
+  get podeZerar() { return this.fase === 'mundo' && !!this.p && !this.k.ativo && !this.ocupado; }
+  async zerar() {
+    if (this.fase !== 'mundo' || !this.p || this.k.ativo) return; this.prender(true); this.zerando = true; /* aqui Esc é "Não, voltar", e não outra pausa */ const r = await this.ui.perguntar({ nome: 'Começar do zero', texto: `Isto apaga ${this.nome()}, no nível ${this.p.nivel}, com as moedas, as missões, os selos e as medalhas. Não dá para desfazer! Quer mesmo apagar?`, botoes: ['Não, voltar', 'Sim, apagar tudo'], voltar: 0 });
+    this.zerando = false; if (r !== 1) { this.graca = Math.max(this.graca, 1.5); this.prender(false); return; } this.fase = 'apagado'; this.ui.camada('#escuro', true); this.apagarTudo(); try { sessionStorage.setItem('vinkou-zerar', '1'); } catch { /* sem isso, abre no título, com o jogo já apagado */ } location.reload();
   }
   escolher() {
     this.fase = 'escolha'; const e = document.querySelector('#esc'), bs = [...e.querySelectorAll('.par button')]; this.ui.camada('#esc', true); this.escolhido = null; this.camera = cam => { cam.position.set(0, 4.02, 4.15); cam.lookAt(0, 3.72, 0); return 40; };
@@ -66,8 +76,8 @@ export class Historia {
   async entrar(novo) { this.ui.soltar();
     const sim = this.c.sim(), g = this.g, e = this.eu, d = this.des(e); e.visual = g.crianca || 'menino'; if (d) { d.obj.removeFromParent(); this.c.desenhos.delete(e.id); } const v = this.vk; if (v) sim.remover(v.id);
     sim.mundo.colorido = !!g.colorido; U.uOnda.value = g.colorido ? 9000 : 0; g.progresso = g.progresso ? L.carregar(g.progresso) : null; g.fases = carregarMissoes(g.fases); g.moedas = moedasValidas(g.moedas); this.festas = []; const pos = !novo && this.p && g.pos || [0, 2.4, Math.PI]; [e.x, e.z, e.rumo] = pos.map(Number); this.acharLugarSalvo(e); this.portao(); e.y = chao(e.x, e.z, 50); e.vx = e.vz = e.vy = 0; this.c.ctl().giro = e.rumo + Math.PI; this.c.ctl().pitch = .2; this.c.ctl().y = null;
-    if (this.p) { sim.darVinkou(e.id, { especie: this.p.especie, forma: L.formaNoMundo(this.p.forma), x: e.x + .8, z: e.z + .5 }); await buscarModelo(this.p.especie, L.formaNoMundo(this.p.forma)); this.buscarFormas(); } for (const o of this.c.ovos()) o.ninho.visible = o.halo.visible = o.sentimento !== this.p?.especie; this.povoar(); setTimeout(() => this.pulseira(), 60);
-    this.fase = 'mundo'; this.camera = null; this.ocupado = false; this.ui.hud(true); this.c.prender(); this.ambiente(true); this.online?.conferir(); await this.ui.preto(false); if (Math.hypot(e.x, e.z) < 15) this.ui.lugar('Praça dos Ovos');
+    if (this.p) { sim.darVinkou(e.id, { especie: this.p.especie, forma: L.formaNoMundo(this.p.forma), x: e.x + .8, z: e.z + .5 }); await buscarModelo(this.p.especie, L.formaNoMundo(this.p.forma)); this.buscarFormas(); } for (const o of this.c.ovos()) o.ninho.visible = o.halo.visible = o.sentimento !== this.p?.especie; this.povoar(); if (this.terra === 'sombria') g.passagem = false; /* fechou o jogo no mar e acordou no cais da ilha: a ida paga já valeu */ setTimeout(() => this.pulseira(), 60);
+    this.fase = 'mundo'; this.camera = null; this.ocupado = false; this.ui.hud(true); this.c.prender(); this.ambiente(true); this.online?.conferir(); if (this.p && L.podeEvoluir(this.p)) this.prender(true); await this.ui.preto(false); if (Math.hypot(e.x, e.z) < 15) this.ui.lugar('Praça dos Ovos');
     if (!this.p) this.ui.dica(`Os dez ovos da praça guardam <b>dez sentimentos</b>. Chegue perto de um!<br>${this.c.modo() === 'toque' ? 'Mexa o <b>círculo da esquerda</b> para andar e <b>arraste o dedo à direita</b> para olhar em volta' : `<b>${this.c.controle() ? 'Analógico esquerdo' : 'W A S D'}</b> anda, <b>${this.c.controle() ? 'analógico direito' : 'mouse'}</b> olha em volta`}`, 12); else if (L.podeEvoluir(this.p)) { await this.espera(1); this.evoluirTudo(); } else if (L.formaNoMundo(this.p.forma) !== this.p.forma && this.dicaUma('sempreBebe')) this.ui.dica(`${this.nome()} agora anda sempre pequeno e <b>evolui no meio da luta</b>!`, 9); else if (!this.passe && this.dicaUma('selos')) this.ui.dica('Novidade: a Ilha Sombria agora fica longe, no mar, e só se chega de <b>barco</b>! Um portão fecha o cais. Chegue ao <b>nível 18</b> e vença o <b>guardião da caverna</b> para abrir.<br>Siga a <b>seta dourada</b>. As missões ficam no menu de <b>pausa</b>.', 11);
   }
   /** O lugar do jogo salvo. A Ilha Sombria já foi ligada por uma ponte, bem perto da praia (z de 111 a 250): quem parou lá acorda no mesmo canto da ilha, que hoje fica longe; quem parou na ponte acorda no cais. */
@@ -142,8 +152,12 @@ export class Historia {
       for (const a of ARENAS) { const d = Math.hypot(e.x - a.x, e.z - a.z); if (d < 26 && this.aberta(a.id) && !this.baixou?.[a.id]) { (this.baixou ??= {})[a.id] = 1; for (const f of L.FORMAS) buscarModelo(a.id, f); } if (d < 3.4 && this.p) { const n = L.CHEFES[a.id].titulo; if (!this.aberta(a.id)) { ac = 'Olhar a pedra'; if (i.agir) { this.arenaFechada(a); return; } } else { ac = `Enfrentar ${n}`; if (i.agir) { this.chefe(this.chefes.find(b => b.especie === a.id)); return; } } } }
       if (Math.hypot(e.x - FOGO.x, e.z - FOGO.z) < 2.2 && !ac) { ac = 'Voltar para a praça'; if (i.agir) { this.voltar(); return; } }
     } else this.avisouIlha = false;
+    if (!ac) { ac = this.deCasa(i); if (ac === true) return; }
     if (!ac && this.online) { ac = this.online.acao(i); if (ac === true) return; } this.ui.acao(ac);
   }
+  /** Para as ilhas novas (espelhos.js): o que dá para fazer ali, e o selo que aparece ao lado das moedas. */
+  deCasa() { return null; }
+  get seloAqui() { return { chefe: CAMPO.chefe, tem: this.selado }; }
   /** O próximo passo da fase: { t, a: para onde a seta aponta, conta }. null se o portão já abriu e ele não está num mato com missão. */
   missao() {
     const e = this.eu, p = this.p, m = this.g.fases, u = this.guard, q = falta(m, CAMPO, p.nivel), ac = aceita(m, CAMPO), aqui = areaDaZona(matoEm(e.x, e.z)?.id), dentro = ac && ac === aqui, mc = CAMPO.chefe.missao;
@@ -155,10 +169,10 @@ export class Historia {
     return { t: s.feitas ? `Fale com ${a.pessoa.nome}` : `Nova missão: ${a.pessoa.lugar}, nível ${a.aPartir}`, a: a.pessoa, conta: '' };
   }
   objetivo() {
-    const e = this.eu, p = this.p, mi = p && this.missao(); let t, a, conta = ''; this.ui.moedas(this.g.moedas, p ? CAMPO.chefe : null, this.selado); if (!p) t = 'Escolha um dos dez ovos da praça'; else if (mi) ({ t, a, conta } = mi); else if (p.guardioes.caverna || this.passe) {
+    const e = this.eu, p = this.p, mi = p && this.missao(); let t, a, conta = ''; this.ui.moedas(this.g.moedas, p ? this.seloAqui.chefe : null, this.seloAqui.tem); if (!p) t = 'Escolha um dos dez ovos da praça'; else if (mi) ({ t, a, conta } = mi); else if (p.guardioes.caverna || this.passe) {
       const f = DUELISTAS.find(d => (d.lugar === 'ilha' || !this.passe) && !this.g.duelos?.[d.id] && d.nivel <= p.nivel + 2), c = ARENAS.find(q => this.aberta(q.id) && !p.chefes.includes(q.id)), alvo = c && L.CHEFES[c.id].nivel; // o próximo passo: duelista que dá para vencer, chefe da vez ou treino até ele
       if (f && f.lugar !== 'ilha' && !this.passe) { t = `Lute com ${GENTE[f.id].nome}`; a = f; } else if (c && p.nivel >= alvo) { t = `Enfrente ${L.CHEFES[c.id].titulo} na Ilha Sombria`; a = c; } else if (f) { t = `Lute com ${GENTE[f.id].nome} na Ilha Sombria`; a = f; }
-      else { const zo = ZONAS_SELVAGENS.filter(z => z.nivel[0] <= p.nivel + 1).pop(); t = c ? `Treine na Ilha Sombria até o nível ${alvo}` : p.nivel < L.NIVEL_MAXIMO ? `Suba até o nível ${L.NIVEL_FORMA.find(n => n > p.nivel) || L.NIVEL_MAXIMO}` : 'Você chegou ao nível 100! Desafie quem quiser'; a = p.nivel >= L.NIVEL_MAXIMO || zonaEm(e.x, e.z)?.id === zo.id ? null : zo; }
+      else { const zo = ZONAS_SELVAGENS.filter(z => !z.espelho && z.nivel[0] <= p.nivel + 1).pop(); t = c ? `Treine na Ilha Sombria até o nível ${alvo}` : p.nivel < L.NIVEL_MAXIMO ? `Suba até o nível ${L.NIVEL_FORMA.find(n => n > p.nivel) || (p.nivel < 100 ? 100 : L.NIVEL_MAXIMO)}` : `Você chegou ao nível ${L.NIVEL_MAXIMO}! Desafie quem quiser`; a = p.nivel >= L.NIVEL_MAXIMO || zonaEm(e.x, e.z)?.id === zo.id ? null : zo; }
     } else if (p.nivel >= 15) { t = 'Enfrente o guardião da caverna'; a = { x: BOCA.x, z: -74 }; } else { const zo = ZONAS_SELVAGENS.filter(z => z.nivel[0] <= p.nivel && z.nivel[1] >= p.nivel).pop() || ZONAS_SELVAGENS[0]; t = `Treine com os selvagens até o nível ${p.nivel < 5 ? 5 : p.nivel < 10 ? 10 : 15}`; a = zonaEm(e.x, e.z)?.id === zo.id ? null : { x: zo.x, z: zo.z }; }
     if (a && !mi && p) ({ t, a, conta } = this.caminho(t, a)); if (e.barco && (!a || Math.hypot(a.x - e.x, a.z - e.z) > 9 && !caisEm(a.x, a.z))) { const c = this.rumoDoMar(a); t = c.terra.nome; a = c.vaga; conta = ''; }
     if (!this.ocupado && !this.k.ativo && this.faixa !== t) { if (this.faixa && t.startsWith('Nova missão')) { this.ui.brilhar(); som('aviso'); } this.faixa = t; } // missão nova: a faixa do alto brilha e toca um som curto
@@ -227,8 +241,8 @@ export class Historia {
   }
 
   // ---------- evolução ----------
-  /** Quem pulou vários níveis de uma vez faz uma cena para cada forma nova. */
-  async evoluirTudo() { for (let i = 0; i < 4 && L.podeEvoluir(this.p); i++) { await this.espera(.7); await this.evoluir(); } }
+  /** Quem pulou vários níveis de uma vez faz uma cena para cada forma nova. O jogador já fica parado na espera: senão dá para abrir uma conversa por baixo da cena. */
+  async evoluirTudo() { for (let i = 0; i < 4 && L.podeEvoluir(this.p); i++) { this.prender(true); await this.espera(.7); await this.evoluir(); } }
   async evoluir() {
     if (!L.podeEvoluir(this.p)) return; const e = this.eu, b = this.vk, id = this.p.especie, q = MAGIA[id], g = this.c.magia, d = this.des(b), velho = this.nome(); this.evoluindo = true; this.prender(true); this.ui.hud(false); this.ui.faixas(true); musica('sereno'); b.solto = true; for (const s of this.sel) if (Math.hypot(s.x - e.x, s.z - e.z) < 26) this.c.sim().remover(s.id); this.sel = [];
     // lugar aberto: Vinkou à frente da criança

@@ -1,5 +1,6 @@
 // Forma do chão. Só números: nada de tela nem de three.js.
 import { ruido, fractal, suave, mistura } from './ruido.js';
+import { TERRA_ESPELHOS, alturaE, nosEspelhos } from './espelhos.js';
 
 export const LADO = 300, CELULAS = 240, PASSO = LADO / CELULAS, MEIO = LADO / 2;
 export const NIVEL_MAR = 0, NIVEL_LAGO = 2.25;
@@ -82,6 +83,7 @@ export const MAR = { x0: -900, x1: 900, z0: -900, z1: 1500 };
 export const TERRAS = [
   { id: 'campo', nome: 'Praia da Vila', x: 0, z: 0, some: [300, 392], alto: 52, cais: { x: 8, z: 111.4, rot: 0, comp: 23, larg: 1.5, y: 1.25, lado: 1 } },
   { id: 'sombria', nome: 'Ilha Sombria', x: 8 + LONGE.x, z: 194 + LONGE.z, some: [250, 380], alto: 28, preco: 300, cais: { x: 8 + LONGE.x, z: 152.4 + LONGE.z, rot: Math.PI, comp: 14.4, larg: 1.4, y: 1.25, lado: -1 } },
+  TERRA_ESPELHOS,
 ];
 for (const t of TERRAS) { const c = t.cais, s = Math.sin(c.rot), k = Math.cos(c.rot), p = (l, f) => ({ x: c.x + s * f + k * l, z: c.z + k * f - s * l }); c.terra = t; c.vaga = { ...p(c.lado * (c.larg + 1.45), c.comp - 3), rumo: c.rot }; c.pessoa = { ...p(c.lado * .5, c.comp - 3), rumo: c.rot + Math.PI }; c.entrada = p(0, -1.5); }
 export const terraDe = id => TERRAS.find(t => t.id === id);
@@ -116,6 +118,7 @@ for (let j = 0; j <= ILHA.nz; j++) for (let i = 0; i <= ILHA.nx; i++) GRADE_ILHA
 
 /** Altura do chão, igual à malha desenhada (mesmos triângulos). */
 export function altura(x, z) {
+  if (nosEspelhos(x, z)) return alturaE(x, z);
   if (naIlha(x, z)) { const u = (x - ILHA.x0) / PASSO, v = (z - ILHA.z0) / PASSO, i = u | 0, j = v | 0, fx = u - i, fz = v - j, k = j * IN + i, a = GRADE_ILHA[k], b = GRADE_ILHA[k + 1], c = GRADE_ILHA[k + IN], d = GRADE_ILHA[k + IN + 1]; return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz); }
   let u = (x + MEIO) / PASSO, v = (z + MEIO) / PASSO;
   u = u < 0 ? 0 : u > CELULAS - .001 ? CELULAS - .001 : u; v = v < 0 ? 0 : v > CELULAS - .001 ? CELULAS - .001 : v;

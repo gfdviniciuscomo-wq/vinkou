@@ -10,8 +10,9 @@ const peso = (rival, meu) => Math.max(.2, Math.min(1.3, 1 + (rival - meu) * .12)
 export const xpDoRival = nivel => 20 + 6 * nivel + 12 * Math.max(0, nivel - 20);
 /** Quantas vitórias de mesmo nível enchem a barra: sobe até quase quatro no 20. Dali em diante cai até uma e meia, para o caminho até o 100 não cansar. */
 const vitorias = nivel => 1 + .14 * (nivel - 1);
-export const xpParaSubir = nivel => Math.round(nivel <= 20 ? xpDoRival(nivel) * vitorias(nivel) : Math.max(xpDoRival(nivel) * 1.5, xpParaSubir(20) + 8 * (nivel - 20)));
-const PREMIO = { selvagem: 1, visitante: 1.8, guardiao: 4, jogador: 1.2, chefe: 1.8 }, PRIMEIRA = 4, PERDEU = .3;   // PRIMEIRA: a primeira vitória sobre cada chefe
+/** Do 100 em diante (Ilha dos Espelhos) a conta segue a mesma, com cada nível pedindo um pouco mais: de uma e meia a três vitórias. */
+export const xpParaSubir = nivel => Math.round(nivel > 100 ? xpDoRival(nivel) * (1.5 + (nivel - 100) * .03) : nivel <= 20 ? xpDoRival(nivel) * vitorias(nivel) : Math.max(xpDoRival(nivel) * 1.5, xpParaSubir(20) + 8 * (nivel - 20)));
+const PREMIO = { selvagem: 1, visitante: 1.8, guardiao: 4, jogador: 1.2, chefe: 1.8, rival: .3 }, PRIMEIRA = 4, PERDEU = .3;   // PRIMEIRA: a primeira vitória sobre cada chefe
 
 // forma: a maior forma já liberada. No mundo e no começo de toda luta ele é sempre bebê (bolinha).
 export function novoProgresso(especie) {

@@ -1,14 +1,15 @@
 // As ovelhas do pasto: andam devagar, pastam e fogem de quem corre, dos selvagens e das lutas. São só enfeite: ninguém esbarra nelas. Todas num desenho só.
 import * as THREE from 'three';
-import { DE_TOQUE } from '../toque.js';
+import { ENXUTO } from '../enxuto.js';
 import { altura } from '../regras/terreno.js';
 import { PASTO, MOIROES } from '../regras/mundo.js';
 import { RAMPA, CONTORNO, U, remendar } from './materiais.js';
+import { enxuta } from './enxuto.js';
 import { Monte, V, S, C, TAU, mt, la, macia, torno, tubo } from './oficina.js';
 const LA = 0xfff9ec, CARA = 0x8a6a70, FOCINHO = 0xf0b9ae, CASCO = 0x3b2f3c;
 /** O corpo inteiro. aV.x diz a parte: 1 corpo, 2 cabeça, 3 a 6 pernas, 7 rabo. */
 function corpo() {
-  const o = new Monte(), D = DE_TOQUE, p = (parte, g, m, cor) => { const a = o.v.length; o.por(g, m, cor); for (let i = a; i < o.v.length; i += 3) { o.v[i] = parte; o.v[i + 1] = o.v[i + 2] = 0; } }, b = macia(D ? 1 : 4), P = macia(D ? 0 : 2);
+  const o = new Monte(), D = ENXUTO, p = (parte, g, m, cor) => { const a = o.v.length; o.por(g, m, cor); for (let i = a; i < o.v.length; i += 3) { o.v[i] = parte; o.v[i + 1] = o.v[i + 2] = 0; } }, b = macia(D ? 1 : 4), P = macia(D ? 0 : 2);
   p(1, la(D ? 7 : 13, 46, .24, .1), mt(0, .67, -.02, 0, 0, 0, .335, .31, .45), LA); p(1, la(D ? 4 : 7, 20, .24, .16, 2), mt(0, .82, .3, .5, 0, 0, .2, .2, .2), LA); p(7, la(D ? 3 : 5, 14, .16, .2, 4), mt(0, .72, -.53, -.5, 0, 0, .085, .085, .12), LA);
   // cabeça: testa larga, focinho comprido, tudo macio
   const cab = new THREE.IcosahedronGeometry(1, D ? 4 : 8), Q = cab.attributes.position, v = V(0, 0, 0), T = new Float32Array(Q.count * 3), a = new THREE.Color(CARA), f = new THREE.Color(FOCINHO), k = new THREE.Color(); for (let i = 0; i < Q.count; i++) { v.fromBufferAttribute(Q, i).normalize(); const t = Math.max(0, v.z), n = 1 - .4 * t * t, boch = Math.exp(-((v.z - .35) ** 2) * 9) * .1; k.copy(a).lerp(f, THREE.MathUtils.smoothstep(v.z - v.y * .25, .62, .82)); T.set([k.r, k.g, k.b], i * 3); Q.setXYZ(i, v.x * (.135 * n + boch * .22), v.y * .15 * (1 - .36 * t * t) - t * t * .055, v.z * (v.z > 0 ? .235 : .13)); } cab.setAttribute('color', new THREE.BufferAttribute(T, 3)); { const ix = new Map(), N = new Float32Array(Q.count * 3); cab.computeVertexNormals(); const F = cab.attributes.normal, ch = i => [Q.getX(i), Q.getY(i), Q.getZ(i)].map(x => Math.round(x * 2e3)).join(); for (let i = 0; i < Q.count; i++) { const c = ch(i), q = ix.get(c) || V(0, 0, 0); q.add(v.fromBufferAttribute(F, i)); ix.set(c, q); } for (let i = 0; i < Q.count; i++) { v.copy(ix.get(ch(i))).normalize(); N.set([v.x, v.y, v.z], i * 3); } cab.setAttribute('normal', new THREE.BufferAttribute(N, 3)); }
@@ -28,12 +29,12 @@ const mexe = (v, p) => `{ float q=floor(aV.x+.5); if(q>1.5&&q<2.5){ vec3 e=vec3(
 export class Ovelhas {
   constructor(n = 6) {
     const g = corpo().malha(null).geometry, mat = remendar(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: RAMPA }), { vivo: true, chave: 'ovelha', cabVert: 'attribute vec3 aV; attribute vec4 iA;\n' + GIRA, vert: { beginnormal_vertex: mexe('objectNormal', 0).replaceAll('*0', '*0.'), begin_vertex: mexe('transformed', 1).replaceAll(')*1;', ')*1.;') }, frag: { opaque_fragment: '=' + CONTORNO(.5) + '\n#include <opaque_fragment>' } });
-    this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', this.a); this.obj = new THREE.InstancedMesh(g, mat, n); this.obj.castShadow = this.obj.receiveShadow = true; this.obj.frustumCulled = false; this.m = new THREE.Matrix4(); this.e = new THREE.Euler(); this.q = new THREE.Quaternion();
+    this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', this.a); this.geo = [g]; if (ENXUTO) { const l = enxuta(g, .075, null, 'aV'); l.setAttribute('iA', this.a); this.geo.push(l); } /* de longe, no celular: bem menos triângulos */ this.obj = new THREE.InstancedMesh(g, mat, n); this.obj.castShadow = this.obj.receiveShadow = true; this.obj.frustumCulled = false; this.m = new THREE.Matrix4(); this.e = new THREE.Euler(); this.q = new THREE.Quaternion();
     this.l = Array.from({ length: n }, (_, i) => { const a = i * 2.4 + .6, d = 3.2 + (i % 3) * 2.8; return { x: PASTO.x + S(a) * d, z: PASTO.z + C(a) * d, rumo: a * 3, v: 0, fase: i, cab: 1, lado: 0, t: 1 + i * .8, faz: 'pasta', alvo: 0, k: [1, .92, 1.08, .74, 1, .7][i % 6], medo: 0 }; }); this.som = 0;
   }
   /** corpos: quem está perto [{ x, z, corre, bicho }]. luta: centro da luta, ou null. bale(x, z): uma ovelha baliu. */
   quadro(dt, cam, corpos, luta, bale) {
-    this.obj.visible = Math.hypot(cam.position.x - PASTO.x, cam.position.z - PASTO.z) < (DE_TOQUE ? 48 : 85); if (!this.obj.visible || !dt) return; dt = Math.min(dt, .05);
+    this.obj.visible = Math.hypot(cam.position.x - PASTO.x, cam.position.z - PASTO.z) < (ENXUTO ? 48 : 85); if (this.geo[1]) { const perto = this.l.some(o => Math.hypot(cam.position.x - o.x, cam.position.z - o.z) < 10); this.obj.geometry = this.geo[perto ? 0 : 1]; this.obj.castShadow = perto; } if (!this.obj.visible || !dt) return; dt = Math.min(dt, .05);
     this.l.forEach((o, i) => {
       let fx = 0, fz = 0, susto = 0; const foge = (x, z, r, f = 1) => { const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || .01; if (d < r) { const k = (1 - d / r) * f; fx += dx / d * k; fz += dz / d * k; susto = Math.max(susto, k); } };
       for (const c of corpos) foge(c.x, c.z, c.bicho ? 2.6 : c.corre ? 4.4 : 1.25, c.corre || c.bicho ? 1.3 : .8); foge(cam.position.x, cam.position.z, 1.9, .7); if (luta) foge(luta.x, luta.z, 7.5, 2); for (const u of this.l) if (u !== o) { const dx = o.x - u.x, dz = o.z - u.z, d = Math.hypot(dx, dz) || .01; if (d < 1.15) { fx += dx / d * .35; fz += dz / d * .35; } }

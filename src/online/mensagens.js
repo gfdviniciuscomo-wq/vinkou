@@ -1,9 +1,9 @@
 // O que pode passar pela rede e como conferir. Nada aqui conhece tela nem navegador.
 // Tudo o que chega de fora é suspeito: tipo, tamanho e faixa são conferidos; o que não for reconhecido é jogado fora.
-import { ESPECIES, FORMAS, formaPorNivel } from '../luta/dados.js';
+import { ESPECIES, FORMAS, NIVEL_MAXIMO, formaPorNivel } from '../luta/dados.js';
 import { MAR } from '../regras/terreno.js';
 
-export const VERSAO = 5;                 // mudou mensagem ou regra de luta: aumentar. Versões diferentes não se misturam.
+export const VERSAO = 7;                 // mudou mensagem ou regra de luta: aumentar. Versões diferentes não se misturam.
 export const LOTACAO = 12, MUNDOS = 8, TAMANHO_MAXIMO = 6000;
 /** O que a pessoa está fazendo. Só quem está em livre pode ser chamado para duelar. */
 export const ESTADO = { livre: 0, luta: 1, conversa: 2, evolucao: 3, duelo: 4, pausa: 5 };
@@ -45,8 +45,8 @@ export function abrir(x) { if (typeof x !== 'string' || x.length > TAMANHO_MAXIM
 /** Quem é a pessoa e qual o Vinkou dela. forma: como ele anda no mundo; liberada: até onde evolui na luta. */
 export function lerPerfil(o) {
   if (!objeto(o) || o.visual !== 'menino' && o.visual !== 'menina') return null; const especie = o.especie === null || o.especie === undefined ? null : ESPECIES.includes(o.especie) ? o.especie : undefined; if (especie === undefined) return null;
-  const nivel = inteiro(o.nivel, 1, 100) ? o.nivel : 1, liberada = FORMAS[Math.max(0, Math.min(FORMAS.indexOf(o.liberada), FORMAS.indexOf(formaPorNivel(nivel))))];
-  return { visual: o.visual, especie, forma: o.forma === 'filhote' ? 'filhote' : 'bolinha', nivel, liberada, estado: inteiro(o.estado, 0, 5) ? o.estado : 0 };
+  const nivel = inteiro(o.nivel, 1, NIVEL_MAXIMO) ? o.nivel : 1, liberada = FORMAS[Math.max(0, Math.min(FORMAS.indexOf(o.liberada), FORMAS.indexOf(formaPorNivel(nivel))))];
+  return { visual: o.visual, especie, forma: o.forma === 'filhote' ? 'filhote' : 'bolinha', nivel, liberada, estado: inteiro(o.estado, 0, 5) ? o.estado : 0, ...(o.campeao === 1 && { campeao: 1 }) }; // campeao: opcional, só enfeite (venceu os cinco rivais)
 }
 export const lerPessoa = o => { const p = lerPerfil(o); return p && idValido(o.id) && nomeValido(o.nome) ? { ...p, id: o.id, nome: o.nome, marca: idValido(o.marca, 8) ? o.marca : '', lento: o.lento === 1 } : null; };
 /** Um ponto dentro do mundo: o mar inteiro, com uma sobra. */
