@@ -9,7 +9,8 @@ export const U = {
   uEspelho: { value: 0 }, /* quanto a câmera está na Ilha dos Espelhos */ uIL: { value: new THREE.Vector4(ILHA.x0, ILHA.z0, ILHA.x0 + ILHA.larg, ILHA.z0 + ILHA.comp) }, /* de que ilha é a uAlturaI: troca em praia.js */
   uIlha: { value: 0 }, /* quanto a câmera está na ilha do mal */ uFundo: { value: 0 }, /* quanto a terra à vista já desceu atrás do horizonte */ uOnda: { value: 0 }, uCeuCinza: { value: 0 }, // Vazio: até onde a cor já voltou, em metros a partir da caverna
   uArena: { value: new THREE.Vector4(0, 0, 0, 0) }, uSelv: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, -99, 0)) }, // mato baixa na roda da luta e em volta dos selvagens
-  uCentro: { value: new THREE.Vector2() }, uSol: { value: new THREE.Vector3(.52, .74, .43).normalize() },
+  uCentro: { value: new THREE.Vector2() }, uRalo: { value: new THREE.Vector4(12, 0, 1, 1) }, // capim de longe: a partir de quantos metros rareia, quanto as folhas alargam, quanto delas sobra, e quanto do mato há perto
+  uSol: { value: new THREE.Vector3(.52, .74, .43).normalize() },
 };
 export const linear = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
 
@@ -29,7 +30,7 @@ export const RAMPA = rampa(.44, .72, 0), RAMPA_FOLHA = rampa(.15, .8, .16);
 { const t = new THREE.DataTexture(GRADE_ILHA, ILHA.nx + 1, ILHA.nz + 1, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; U.uAlturaI = { value: t }; }
 
 export const GLSL = /* glsl */`
-uniform float uTempo; uniform vec3 uJog, uBola, uAlvo, uSol; uniform vec2 uCentro; uniform vec4 uArena; uniform vec3 uSelv[6]; uniform float uOnda, uCeuCinza, uIlha, uFundo, uEspelho; uniform vec4 uIL; uniform sampler2D uRuido, uMapa; uniform highp sampler2D uAltura, uAlturaI;
+uniform float uTempo; uniform vec3 uJog, uBola, uAlvo, uSol; uniform vec2 uCentro; uniform vec4 uRalo; uniform vec4 uArena; uniform vec3 uSelv[6]; uniform float uOnda, uCeuCinza, uIlha, uFundo, uEspelho; uniform vec4 uIL; uniform sampler2D uRuido, uMapa; uniform highp sampler2D uAltura, uAlturaI;
 float rd(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return textureLod(uRuido,(i+f+.5)/128.,0.).r; }
 float rdf(vec2 p){ return rd(p)*.55+rd(p*2.1+13.7)*.3+rd(p*4.3+5.1)*.15; }
 #define IL uIL

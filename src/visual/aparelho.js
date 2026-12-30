@@ -15,14 +15,14 @@ export const DEGRAUS = [
 /** PC em Automática. O degrau 0 é a qualidade Alta de sempre, com o acabamento da imagem; os outros funcionam como no celular. */
 export const DEGRAUS_PC = [
   { alta: true },
-  { pontos: 2100e3, mato: .8, mag: 1, som: 2048, cada: 1, perto: 40, miudo: 60, bicho: [12, 30], sombra: 40, ve: 75 },
-  { pontos: 1400e3, mato: .55, mag: .85, som: 1024, cada: 1, perto: 28, miudo: 42, bicho: [7, 20], sombra: 30, ve: 60 },
-  { pontos: 922e3, mato: .4, mag: .85, som: 1024, cada: 1, perto: 22, miudo: 36, bicho: [5, 17], sombra: 24, ve: 48 },
-  { pontos: 700e3, mato: .25, mag: .7, som: 1024, cada: 2, perto: 19, miudo: 32, bicho: [0, 14], sombra: 17, ve: 44 },
-  { pontos: 520e3, mato: .15, mag: .55, som: 1024, cada: 2, perto: 15, miudo: 26, bicho: [0, 12], sombra: 13, ve: 40, capim: true },
-  { pontos: 360e3, mato: .08, mag: .45, som: 512, cada: 3, perto: 12, miudo: 20, bicho: [0, 9], sombra: 9, ve: 32, capim: true }];
-/** No PC o limite é mais folgado: quem joga bem na Alta não perde a imagem por uma queda pequena. */
-export const MINIMO_PC = [42, 40, 38, 36, 33, 28.5, 0], COMECO_PC = { fraco: 4, medio: 2, forte: 0 };
+  { pontos: 2100e3, mato: .85, ralo: [18, .55], mag: 1, som: 2048, cada: 1, perto: 40, miudo: 60, bicho: [12, 30], sombra: 40, ve: 75 },
+  { pontos: 1400e3, mato: .6, ralo: [12, .45], mag: .85, som: 1024, cada: 1, perto: 28, miudo: 42, bicho: [7, 20], sombra: 30, ve: 60 },
+  { pontos: 922e3, mato: .42, ralo: [9, .4], mag: .7, som: 1024, cada: 2, perto: 20, miudo: 32, bicho: [5, 17], sombra: 24, ve: 48 },
+  { pontos: 700e3, mato: .32, ralo: [8, .38], mag: .7, som: 1024, cada: 2, perto: 18, miudo: 32, bicho: [0, 14], sombra: 17, ve: 44 },
+  { pontos: 520e3, mato: .24, ralo: [7, .34], mag: .55, som: 1024, cada: 2, perto: 15, miudo: 26, bicho: [0, 12], sombra: 13, ve: 40, capim: true },
+  { pontos: 360e3, mato: .12, ralo: [6, .34], mag: .45, som: 512, cada: 3, perto: 12, miudo: 20, bicho: [0, 9], sombra: 9, ve: 32, capim: true }];
+/** Abaixo disto, em cada degrau, o PC desce. 50 na Alta: entre 42 e 50 já dava para sentir o engasgo e nada mudava (dono, 30/12). ralo: [de quantos metros em diante o capim rareia, quanto sobra longe]. */
+export const MINIMO_PC = [50, 48, 44, 36, 33, 28.5, 0], COMECO_PC = { fraco: 4, medio: 2, forte: 0 };
 /** Força do computador, pelo nome da placa e pela memória. Vídeo integrado antigo ou até 4 GB de memória = fraco. O que não conhece conta como forte: a medida dos quadros corrige. */
 export function classePC(placa = '', memoria = 0) {
   if (memoria && memoria <= 4 || /swiftshader|llvmpipe|basic render|intel.*\bhd graphics|intel.*gma|radeon\S*( \(tm\))? (hd |r[2-7] graphics|(rx )?vega ?([1-9]|1[01])? graphics|(rx )?vega ([1-9]|1[01])\b)|geforce (gt )?[2-7][1-3]0m?\b|mx1[13]0/i.test(placa)) return 'fraco';

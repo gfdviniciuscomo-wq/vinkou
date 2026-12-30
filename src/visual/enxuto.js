@@ -33,6 +33,13 @@ export function enxuta(g, cubo, ordem = null, parte = null, fora = false) {
   r.setIndex(new THREE.BufferAttribute(m > 65535 ? new Uint32Array(J) : new Uint16Array(J), 1)); return r;
 }
 
+/** Um pedaço da malha sem tirar nada, no mesmo formato de números que `enxuta` usa (para as duas caberem na mesma pilha). ordem: os pontos, 3 por triângulo. */
+export function crua(g, ordem) {
+  const novo = new Map(), quem = [], J = ordem.map(p => { let v = novo.get(p); if (v === undefined) { novo.set(p, v = quem.length); quem.push(p); } return v; }), m = quem.length, r = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(g.attributes)) { const n = a.itemSize, T = k === 'position' ? null : k === 'normal' ? [Int8Array, 127] : k === 'color' ? [Uint16Array, 65535] : [cru(a)[0].constructor, 0], [d, S, b] = T ? guarda(T[0], m, T[1] ? 3 : n, T[1] ? true : a.normalized) : [new Float32Array(m * 3), 3]; const [A, s, o] = cru(a); for (let v = 0; v < m; v++) for (let j = 0; j < Math.min(n, S); j++) d[v * S + j] = T?.[1] ? Math.round(Math.max(k === 'color' ? 0 : -1, Math.min(1, a.getComponent(quem[v], j))) * T[1]) : A[quem[v] * s + o + j]; r.setAttribute(k, T ? b : new THREE.BufferAttribute(d, 3)); }
+  r.setIndex(new THREE.BufferAttribute(m > 65535 ? new Uint32Array(J) : new Uint16Array(J), 1)); return r;
+}
+
 /** Várias versões da mesma malha numa geometria só, uma depois da outra. g.trechos[i] = [começo, quantos]: escolher a versão é mudar o trecho desenhado, sem trocar de malha. */
 export function empilhar(l) {
   const r = new THREE.BufferGeometry(), J = [], total = l.reduce((s, g) => s + g.attributes.position.count, 0); r.trechos = [];
@@ -43,6 +50,11 @@ export function empilhar(l) {
 // ---------- pessoas e Vinkous: malha completa, média e de longe ----------
 const versoes = new WeakMap();
 /** Prepara as malhas menores de um modelo. alto: altura dele em metros; finura: em quantos cubinhos a altura é dividida, na média e na de longe. */
+let vez = Promise.resolve(); const jogando = () => document.body.classList.contains('pronto'), folego = () => new Promise(r => setTimeout(r, 12));
+/** O mesmo de `versoesDe`, uma malha por quadro e um modelo de cada vez: com o jogo na tela, fazer os do rival todos juntos parava a imagem no começo da luta. */
+function versoesAosPoucos(cena, alto, finura) { return vez = vez.then(async () => { const l = []; cena.traverse(o => { if (o.isMesh) l.push(o); }); for (const o of l) for (let n = 1; n <= finura.length; n++) { if (versoes.has(o.geometry)) break; await folego(); (o.userData.feitas ??= [o.geometry]).push(menorQue(o.geometry, o.userData.feitas.at(-1), alto / finura[n - 1])); if (n === finura.length) { registrar(o.geometry, o.userData.feitas); delete o.userData.feitas; } } }).catch(e => console.error(e)); }
+const menorQue = (g, de, cubo) => { const v = de.index?.count > 900 ? enxuta(de, cubo) : de; if (v !== g) { v.boundingBox = g.boundingBox; v.boundingSphere = g.boundingSphere; } return v; };
+function registrar(g, l) { for (const v of l) versoes.set(v, l); g.addEventListener('dispose', () => { for (const v of l) if (v !== g) v.dispose(); }); }
 function versoesDe(cena, alto, finura) {
   cena.traverse(o => {
     if (!o.isMesh || versoes.has(o.geometry)) return; const g = o.geometry, l = [g]; for (const f of finura) { const v = l.at(-1).index?.count > 900 ? enxuta(g, alto / f) : l.at(-1); if (v !== g) { v.boundingBox = g.boundingBox; v.boundingSphere = g.boundingSphere; } l.push(v); versoes.set(v, l); }
@@ -56,7 +68,7 @@ async function encolher(cena, pequeno) {
 }
 /** Modelo recém-aberto: no celular, pintura menor e malhas de longe. No PC não muda nada. gente: pessoa, que tem dedos e merece malha mais fina. */
 export async function emagrecer(cena, gente = false) {
-  if (!ENXUTO) return cena; const alto = gente ? 1.5 : new THREE.Box3().setFromObject(cena).getSize(V3).y || 1; await encolher(cena, !gente && alto < .45); versoesDe(cena, alto, gente ? [80, 34] : [52, 24]); return cena;
+  if (!ENXUTO) return cena; const alto = gente ? 1.5 : new THREE.Box3().setFromObject(cena).getSize(V3).y || 1; await encolher(cena, !gente && alto < .45); if (jogando()) await versoesAosPoucos(cena, alto, gente ? [80, 34] : [52, 24]); else versoesDe(cena, alto, gente ? [80, 34] : [52, 24]); return cena;
 }
 /** O mesmo para o que não vem de arquivo de modelo (o guardião). */
 export function afinavel(obj, alto) { if (ENXUTO) versoesDe(obj, alto, [70, 30]); return obj; }

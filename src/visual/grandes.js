@@ -1,7 +1,7 @@
 // Os selvagens de forma grande (super, suprema e ultra) no mundo: cada modelo só baixa quando vai aparecer, aparece já pronto na placa de vídeo e sai da memória quando o último dele vai embora.
 import * as THREE from 'three';
 import { ENXUTO } from '../enxuto.js';
-import { Vinkou, buscarModelo, soltarModelo } from './vinkou.js';
+import { Vinkou, buscarModelo, soltarModelo, levar } from './vinkou.js';
 const PESAM = new Set(['super', 'suprema', 'ultra', 'lendaria']);
 export class Grandes {
   /** quantos: selvagens grandes ao mesmo tempo. tipos: modelos diferentes guardados. */
@@ -15,8 +15,8 @@ export class Grandes {
     return ja.length ? ja[Math.random() * ja.length | 0].especie : null;
   }
   async trazer(especie, forma) {
-    const k = this.vindo = especie + '_' + forma, v = this.novo(), { R, cam, cena } = this.c; try {
-      const base = await buscarModelo(especie, forma); await v.trocar(especie, forma, false); base.traverse(o => { if (o.isMesh) for (const n of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (o.material[n]) R.initTexture(o.material[n]); }); await R.compileAsync(v.obj, cam, cena); this.prontos.set(k, { especie, forma, v, t: performance.now() });
+    const k = this.vindo = especie + '_' + forma, v = this.novo(); try {
+      await buscarModelo(especie, forma); await v.trocar(especie, forma, false); await levar(v.obj); this.prontos.set(k, { especie, forma, v, t: performance.now() });
     } finally { this.vindo = null; }
   }
   /** Solta os que ninguém usa há 12 s: os do jogador e os que estão em cena ficam. */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ARVORES, PEDRAS, MOITAS } from '../regras/mundo.js';
+import { DE_TOQUE } from '../toque.js';
 import { sorteio } from '../regras/ruido.js';
 import { LAGO, distCaminho, altura, NIVEL_LAGO } from '../regras/terreno.js';
 import { U, remendar, linear, pintura, RAMPA_FOLHA, tela, FURO, Obra } from './materiais.js';
@@ -29,16 +30,33 @@ function tapete({ n, lado, meio = 0, geo, vert, frag, chave, sombra = true, pos 
     vert: {
       begin_vertex: `=vec3 transformed; { const float L=${lado.toFixed(1)};
         vec2 cc=${meio ? `uAlvo.xz+normalize(uCentro-cameraPosition.xz)*${(meio - 4).toFixed(1)}` : 'uCentro'}; vec2 w=mod(aBase.xy-cc+L*.5,L)-L*.5+cc; vec4 mp=mapaEm(w); vec2 e=abs(w-cc)/(L*.5); float some=1.-smoothstep(.78,1.,max(e.x,e.y));
-        float ca=cos(aBase.z*40.), sa=sin(aBase.z*40.); vec3 q=position; q.xz=mat2(ca,sa,-sa,ca)*q.xz; float h=1., v=aT*aT; vT=aT; vRaiz=w; vAl=vec4(aBase.zw,mp.a,0.);
+        float ca=cos(aBase.z*40.), sa=sin(aBase.z*40.); vec3 q=position; q.xz*=1.+uRalo.y*smoothstep(uRalo.x,uRalo.x+30.,distance(w,cameraPosition.xz)); q.xz=mat2(ca,sa,-sa,ca)*q.xz; float h=1., v=aT*aT; vT=aT; vRaiz=w; vAl=vec4(aBase.zw,mp.a,0.);
         ${vert}
         { float baixa=1.; if(uArena.w>0.) baixa=1.-uArena.w*mix(.9,.5,step(h,.5))*smoothstep(uArena.z+1.2,uArena.z,distance(w,uArena.xy)); ${pos} q.y*=baixa; h*=baixa; q.xz*=mix(.42,1.,baixa); }
+        if(uRalo.z<1.){ float k=1.-(1.-uRalo.z)*smoothstep(uRalo.x,uRalo.x+26.,distance(w,cameraPosition.xz)), quem=float(gl_InstanceID)/(${(n / QUAD(lado) ** 2).toFixed(1)}*uRalo.w*k); h*=step(quem,1.); q*=1.-smoothstep(.85,1.,quem); }
         vec2 vv=vento(w)*v; q.xz+=vv*h*.42; q.y-=dot(vv,vv)*h*.12;
         float solo=alturaEm(w); for(int i=0;i<2;i++){ vec3 o=i==0?uJog:uBola; float raio=i==0?.75:.42; vec2 dl=w-o.xz; float ds=length(dl); float f=smoothstep(raio,raio*.25,ds)*step(abs(o.y-solo),.8); q.xz+=dl/max(ds,.05)*f*v*h*.55; q.y*=1.-f*.5; }
         transformed=vec3(w.x,solo-.03,w.y)+q; vCorG=vec3(0.); vBrisa=0.; if(h<=0.) transformed=vec3(0.,-90.,0.); else if(${chave === 'flores' ? 'false' : 'true'}){ vCorG=corGrama(w); vBrisa=smoothstep(.35,.9,rd(w*.07-vec2(uTempo*.42,uTempo*.2))); } }`,
     },
     frag: { normal_fragment_begin: '=vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;', color_fragment: frag },
   });
-  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = sombra; m.matrixAutoUpdate = false; m.userData.total = n; return m;
+  return emQuadrados({ n, lado, meio, g, b, mat, sombra });
+}
+/** O tapete cortado em quadrados: só vai para a placa de vídeo o quadrado que a câmera vê, e o que está longe leva menos folhas, um pouco mais largas (uLargo) para o chão continuar cheio.
+ *  Cada folha tem lugar fixo no tapete, que se repete a cada `lado` metros em volta da câmera: o quadrado também. */
+const QUAD = lado => lado < 40 ? 3 : DE_TOQUE ? 5 : 7, FR = new THREE.Frustum(), KM = new THREE.Matrix4(), CX = new THREE.Box3();
+function emQuadrados({ n, lado, meio, g, b, mat, sombra }) {
+  const G = new THREE.Group(), K = QUAD(lado), c = lado / K, L = Array.from({ length: K * K }, () => []); for (let i = 0; i < n; i++) L[Math.min(K - 1, b[i * 4] / c | 0) + Math.min(K - 1, b[i * 4 + 1] / c | 0) * K].push(i); // a ordem dentro do quadrado continua sorteada: desenhar só o começo da lista rareia por igual
+  const Q = L.map((l, k) => { const q = new THREE.InstancedBufferGeometry(), d = new Float32Array(l.length * 4); l.forEach((i, j) => { for (let e = 0; e < 4; e++) d[j * 4 + e] = b[i * 4 + e]; }); for (const a in g.attributes) if (a !== 'aBase') q.setAttribute(a, g.attributes[a]); q.setIndex(g.index); q.setAttribute('aBase', new THREE.InstancedBufferAttribute(d, 4)); q.instanceCount = l.length;
+    const m = new THREE.Mesh(q, mat); m.frustumCulled = false; m.receiveShadow = sombra; m.matrixAutoUpdate = false; G.add(m); return { m, q, n: l.length, x: (k % K + .5) * c, z: ((k / K | 0) + .5) * c }; });
+  const volta = v => ((v % lado) + lado) % lado; G.matrixAutoUpdate = false;
+  Object.assign(G.userData, { total: n, geo: g, quanto: 1, indice(i) { for (const q of Q) q.q.setIndex(i); }, ver(cam, cx, cz, ralo) { // ralo: [a partir de quantos metros rareia, quanto sobra no fim]
+    if (meio) { const u = cx - cam.position.x, w = cz - cam.position.z, h = Math.hypot(u, w) || 1; cx = U.uAlvo.value.x + u / h * (meio - 4); cz = U.uAlvo.value.z + w / h * (meio - 4); }
+    for (const q of Q) { const X = volta(q.x - cx + lado / 2) - lado / 2, Z = volta(q.z - cz + lado / 2) - lado / 2; let ve = false, perto = 1e9;
+      for (const dx of X > lado / 2 - c / 2 ? [0, -lado] : X < c / 2 - lado / 2 ? [0, lado] : [0]) for (const dz of Z > lado / 2 - c / 2 ? [0, -lado] : Z < c / 2 - lado / 2 ? [0, lado] : [0]) { // na emenda ele aparece dos dois lados
+        const x = cx + X + dx, z = cz + Z + dz, r = c / 2; CX.min.set(Math.max(x - r, cx - lado / 2) - 1, -14, Math.max(z - r, cz - lado / 2) - 1); CX.max.set(Math.min(x + r, cx + lado / 2) + 1, 60, Math.min(z + r, cz + lado / 2) + 1); if (!FR.intersectsBox(CX)) continue; ve = true; perto = Math.min(perto, Math.hypot(Math.max(0, Math.abs(cam.position.x - x) - r), Math.max(0, Math.abs(cam.position.z - z) - r))); }
+      if (!(q.m.visible = ve)) continue; const k = 1 - (1 - ralo[1]) * THREE.MathUtils.smoothstep(perto, ralo[0], ralo[0] + 26); q.q.instanceCount = Math.max(1, Math.round(q.n * this.quanto * k)); } } });
+  return G;
 }
 function florGeo() { // caule, cinco pétalas e miolo; aT: 0..1 caule, 2 pétala, 3 miolo
   const P = [], T = [], I = []; const v = (x, y, z, t) => (P.push(x, y, z), T.push(t), P.length / 3 - 1);
@@ -133,7 +151,7 @@ export function criarVegetacao(S) {
   for (const [t, b, cor, n, tam] of [[0, redonda, verdes, 38, 1.15], [2, redonda, floridas, 38, 1.1], [1, pinho, pinhos, 34, .85]]) { const l = porTipo(t); inst(copa(b, n, tam, r), fol, l, paleta(cor)); inst(miolo(b), mio, l, fMio(cor), 1, false).userData.miolo = true; }
   const moitas = [[0, .42, 0, .72, .5], [.5, .32, .1, .5, .4], [-.42, .3, -.2, .5, .38]];
   inst(copa(moitas, 24, .62, r), fol, MOITAS, paleta([0x6cba48, 0x8acb50, 0x58ab52, 0x7cc85c]), 1); inst(miolo(moitas), mio, MOITAS, fMio([0x6cba48]), 1, false).userData.miolo = true;
-  inst(palmeira(r), pintura({ lado: THREE.DoubleSide, contorno: .2 }), porTipo(3), null, 1.05);
+  inst(palmeira(r), pintura({ lado: THREE.DoubleSide, contorno: .2 }), porTipo(3), null, 1.05).userData.fino = true; // tronco fino: a versão de longe junta menos, senão ele some
   for (let f = 0; f < 3; f++) inst(S['pedra' + f], casca, PEDRAS.filter(p => p.forma === f), null, 1, true).material = pedraMat;
 
   { // pedrinhas na beira dos caminhos e pétalas caídas sob as árvores floridas
@@ -153,9 +171,11 @@ export function criarVegetacao(S) {
       if (j === 1) for (let p = 0; p < 12; p++) { const e = p < 7 ? .55 : .3; o.por(new THREE.SphereGeometry(1, 6, 5), new THREE.Matrix4().makeRotationY(p * .897).multiply(new THREE.Matrix4().makeRotationZ(p < 7 ? .5 : 1)).multiply(new THREE.Matrix4().makeScale(.17, .035, .07)).setPosition(X + Math.cos(-p * .897) * .11 * e * 2, NIVEL_LAGO + .1 + (p < 7 ? 0 : .06), Z + Math.sin(-p * .897) * .11 * e * 2), p < 7 ? 0xffa9cc : 0xffd9e6); } }
   }
   G.add(o.malha(pintura({ lado: THREE.DoubleSide, contorno: .2 })));
-  /** true: Alta. false: Leve. Número de 0 a 1: quanto do mato desenhar (celular). */
-  G.userData.qualidade = alta => { for (const [m, f] of [[grama, .45], [perto, .4], [alto, .5], [flores, .55]]) m.geometry.instanceCount = Math.round(m.userData.total * (alta === true ? 1 : alta || f)); };
-  /** Celular fraco: cada folha de capim com um triângulo só, no lugar de três. */
-  G.userData.capimSimples = v => { for (const m of [grama, perto, alto]) { const g = m.geometry, u = m.userData; if (!u.cheio) { u.cheio = g.index; const I = []; for (let s = 0; s < g.attributes.position.count; s += 5) I.push(s, s + 1, s + 4); u.simples = new THREE.Uint16BufferAttribute(I, 1); } g.setIndex(v ? u.simples : u.cheio); } };
+  /** q: true é a Alta, com tudo; número de 0 a 1 é quanto do mato desenhar perto. ralo: [a partir de quantos metros rareia, quanto sobra longe]. */
+  const T = [grama, perto, alto, flores]; let RALO = [0, 1]; G.userData.qualidade = (q, ralo = [0, 1]) => { RALO = ralo; U.uRalo.value.set(ralo[0], (1 / ralo[1] - 1) * .55, ralo[1], q === true ? 1 : q); for (const m of T) m.userData.quanto = q === true ? 1 : q; };
+  /** Aparelho fraco: cada folha de capim com um triângulo só, no lugar de três. */
+  G.userData.capimSimples = v => { for (const m of [grama, perto, alto]) { const u = m.userData, g = u.geo; if (u.simplesAgora === v) continue; u.simplesAgora = v; if (!u.simples) { u.cheio = g.index; const I = []; for (let s = 0; s < g.attributes.position.count; s += 5) I.push(s, s + 1, s + 4); u.simples = new THREE.Uint16BufferAttribute(I, 1); } u.indice(v ? u.simples : u.cheio); } };
+  /** A cada quadro: escolhe os quadrados de mato que a câmera vê. */
+  G.userData.olhar = cam => { FR.setFromProjectionMatrix(KM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = U.uCentro.value; for (const m of T) m.userData.ver(cam, c.x, c.y, RALO); };
   return G;
 }

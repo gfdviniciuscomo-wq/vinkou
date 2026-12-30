@@ -28,6 +28,15 @@ async function lendaria(id) {
 }
 let Lend = null;
 
+/** A placa de vídeo do jogo (principal.js liga). compilar: prepara os materiais do jeito que a qualidade de agora desenha. */
+export const placa = { R: null, compilar: null };
+const PINTURAS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'], respiro = () => new Promise(r => { let foi = false; const vai = () => { if (!foi) { foi = true; r(); } }; requestAnimationFrame(vai); setTimeout(vai, 80); });
+let fila = Promise.resolve();
+/** Leva um modelo para a placa de vídeo aos poucos: uma pintura por quadro e os programas por fora. Um modelo de cada vez: tudo junto parava o jogo por um quarto de segundo. */
+export function levar(obj) {
+  return fila = fila.then(async () => { if (!placa.R) return; const t = new Set(); obj.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) for (const n of PINTURAS) if (m[n]?.image) t.add(m[n]); }); for (const x of t) { await respiro(); placa.R.initTexture(x); } await respiro(); await placa.compilar(obj); await respiro(); }).catch(e => console.error(e));
+}
+
 /** Tira da memória um modelo que ninguém mais usa. Se alguém ainda usar, a placa de vídeo só recebe tudo de novo. */
 export function soltarModelo(id, forma) { const k = id + '_' + forma, p = guardados.get(k); if (!p) return; guardados.delete(k); p.then(g => g.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const n of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) o.material[n]?.dispose(); o.material.dispose(); })); }
 // pele: cor da pálpebra. pes: altura do quadril do filhote (0 = flutua). asa/cauda: quanto essas partes mexem.
@@ -105,13 +114,17 @@ export class Vinkou {
     if (!m) { const base = await buscarModelo(id, forma); if (this.especie !== id || this.forma !== forma) return; m = this.guardados.get(forma) || this.#montar(base, forma); }
     const c = this.c = CORPO[id] || CORPO.coragem, u = this.u, s = corDe(id);
     u.uAlt.value = /ultra|lendaria/.test(forma) && CHEFES[id] ? 1.95 : ALTO[forma] ?? .6; u.uPes.value = forma === 'bolinha' ? 0.001 : Array.isArray(c.pes) ? c.pes[Object.keys(ALTO).indexOf(forma)] : c.pes; u.uPele.value.set(c.pele); u.uPeleB.value.set(CHEFES[id]?.cores.palpebraB ?? c.pele); u.uLuz.value.set(s.luz); u.uTemOlho.value = forma !== 'bolinha' ? 1 : id === 'paz' ? 0 : id === 'alegria' ? .75 : 1; /* .75: só um olho aberto; a boca fica no lugar do outro */ u.uCauda.value = c.cauda * .5; u.uTr.value = c.tremor;
-    this.eixo.clear(); for (const g of this.guardados.values()) if (g !== m) { g.visible = false; this.eixo.add(g); } m.visible = true; m.scale.setScalar(1); m.userData.aquece = 0; this.eixo.add(m); if (surge) this.cresce = .15;
+    this.eixo.clear(); for (const g of this.guardados.values()) if (g !== m) { g.visible = false; this.eixo.add(g); } m.visible = true; m.scale.setScalar(1); m.userData.aquece = 0; if (m.userData.faltam) { for (const o of m.userData.faltam) o.visible = true; m.userData.faltam = null; } this.eixo.add(m); if (surge) this.cresce = .15;
   }
   /** Deixa uma forma pronta para aparecer sem travar: monta o corpo e desenha alguns quadros dele, minúsculo, para a placa de vídeo conhecer. */
   async guardar(forma) {
-    const id = this.especie; if (!id || this.guardados.has(forma)) return; const base = await buscarModelo(id, forma); if (this.especie !== id || this.guardados.has(forma)) return;
+    const id = this.especie, k = id + forma; if (!id || this.guardados.has(forma) || this.vindo?.has(k)) return; (this.vindo ??= new Set()).add(k); try { await this.#guardar(id, forma); } finally { this.vindo.delete(k); }
+  }
+  async #guardar(id, forma) {
+    const base = await buscarModelo(id, forma); if (this.especie !== id || this.guardados.has(forma)) return;
     if (this.forma === forma) { const atual = this.eixo.children.find(m => m.visible); if (atual) this.guardados.set(forma, atual); return; }
-    const m = this.#montar(base, forma); m.scale.setScalar(1e-4); m.userData.aquece = 8; m.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); this.guardados.set(forma, m); this.eixo.add(m);
+    const m = this.#montar(base, forma); await levar(m); if (this.especie !== id || this.guardados.has(forma) || this.forma === forma) { m.traverse(o => { if (o.isMesh) o.material.dispose(); }); return; }
+    m.scale.setScalar(1e-4); m.userData.aquece = 4; const l = m.userData.faltam = []; m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.visible = false; l.push(o); } }); this.guardados.set(forma, m); this.eixo.add(m); // cada quadro mostra mais uma peça
   }
   /** Solta as formas guardadas que não estão na tela. */
   esquecer() { for (const m of this.guardados.values()) if (!m.visible || m.userData.aquece) { m.removeFromParent(); m.traverse(o => { if (o.isMesh) o.material.dispose(); }); } this.guardados.clear(); }
@@ -133,7 +146,7 @@ export class Vinkou {
 
   atualizar(e, dt) {
     if (e.especie !== this.especie || (e.forma || 'bolinha') !== this.forma) this.trocar(e.especie, e.forma, !this.semSurgir);
-    for (const m of this.guardados.values()) if (m.userData.aquece && !--m.userData.aquece) { m.visible = false; m.traverse(o => { if (o.isMesh) o.frustumCulled = true; }); }
+    for (const m of this.guardados.values()) if (m.userData.faltam) { m.userData.faltam.shift().visible = true; if (!m.userData.faltam.length) m.userData.faltam = null; } else if (m.userData.aquece && !--m.userData.aquece) { m.visible = false; m.traverse(o => { if (o.isMesh) o.frustumCulled = true; }); }
     if (this.forma === 'lendaria') { const m = this.guardados.get('lendaria') || this.eixo.children.find(q => q.visible); if (m?.userData.asas) for (const o of m.userData.asas) { const a = Math.sin(this.t * 1.9) * .06 + (this.pose?.asa || 0) * .22; o.rotation.set(0, a * o.userData.asa, 0); } }
     const u = this.u, c = this.c || CORPO.coragem, fil = this.forma !== 'bolinha', p = this.pose, t = this.t += dt, flut = fil && c.pes === 0; if (!dt) dt = 1e-4;
     // quanto andou de verdade neste quadro

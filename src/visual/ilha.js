@@ -1,5 +1,6 @@
 // A ilha do mal na tela: chão escuro com veios de luz, o cais, árvores secas, pedras em roda, cristais, tochas e névoa rasteira.
 // As posições vêm de regras/mundo.js; o tom roxo de tudo em volta vem de vazio() em materiais.js e o céu de ceuagua.js (uIlha).
+import { DE_TOQUE } from '../toque.js';
 import * as THREE from 'three';
 import { sorteio } from '../regras/ruido.js';
 import { SECAS, DENTES, CRISTAIS, MARCOS, TOCHAS, FOGO, ZONAS_SELVAGENS, matoAlto } from '../regras/mundo.js';
@@ -51,7 +52,7 @@ export function criarIlha(magia, tem) {
   G.add(chao()); desenharCais(obra, terraDe('sombria'), luzes);
   const inst = (geo, mat, lista, f, cor, sombra = true) => { const m = new THREE.InstancedMesh(geo, mat, lista.length); lista.forEach((a, i) => { m.setMatrixAt(i, f(a, M4())); if (cor) m.setColorAt(i, K.set(cor(a, i))); }); m.castShadow = sombra; m.receiveShadow = true; m.frustumCulled = false; finos.push(m); G.add(m); return m; }, finos = [], em = (a, m, esc = a.esc, inc = 0) => m.compose(V(a.x, a.y - .05, a.z), q.setFromEuler(new THREE.Euler(inc, a.rot, 0)), V(esc, esc, esc));
   const madeira = pintura({ contorno: .35, fura: true }), pedra = pintura({ contorno: .4, rampa: RAMPA_FOLHA, fura: true });
-  for (let t = 0; t < 3; t++) inst(secaGeo(11 + t * 7), madeira, SECAS.filter(a => a.tipo === t), em, a => a.tom < .5 ? 0xcfc4dd : 0xb0a6c8);
+  for (let t = 0; t < 3; t++) inst(secaGeo(11 + t * 7), madeira, SECAS.filter(a => a.tipo === t), em, a => a.tom < .5 ? 0xcfc4dd : 0xb0a6c8).userData.inteira = !DE_TOQUE; // galho fino: na versão de longe ela virava pedacinhos soltos no ar
   for (let t = 0; t < 3; t++) inst(denteGeo(3 + t), pedra, DENTES.filter(a => a.tipo === t), em, a => [0x5d5378, 0x6d6288, 0x544b70][a.tipo]);
   inst(denteGeo(9, 1.2), pedra, MARCOS, (a, m) => m.compose(V(a.x, a.y - .1, a.z), q.setFromEuler(new THREE.Euler(-.1, a.rot + Math.PI / 2, 0)), V(.8 * a.esc, 1.25 * a.esc, .8 * a.esc)), a => K.set(CHEFES[a.arena].cores.cor).lerp(new THREE.Color(0x5d5378), .62).getHex());
   const cr = pintura({ contorno: .5, vivo: true }); cr.emissive.set(0x5a2ac8); cr.emissiveIntensity = .7; inst(cristalGeo(), cr, CRISTAIS, em, a => a.rot % 1 < .5 ? 0xffffff : 0x9fe8ff, false);

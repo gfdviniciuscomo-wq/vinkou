@@ -26,7 +26,7 @@ export class Praia {
   /** Busca e monta a ilha. Só na primeira vez que alguém chega perto. */
   pronta() {
     return this.vindo ??= (async () => {
-      const { criarEspelhos } = await import('./espelhos.js'); this.trocar(true); const { R, cam, cena, magia } = this.c, g = this.ilha = criarEspelhos(magia); if (ENXUTO) this.podar = aliviar(g); g.visible = false; this.obj.add(g); try { await R.compileAsync(g, cam, cena); } catch { /* compila ao aparecer */ } g.visible = true;
+      const { criarEspelhos } = await import('./espelhos.js'); this.trocar(true); const { R, cam, cena, magia } = this.c, g = this.ilha = criarEspelhos(magia); this.podar = aliviar(g); g.visible = false; this.obj.add(g); try { await R.compileAsync(g, cam, cena); } catch { /* compila ao aparecer */ } g.visible = true;
     })().catch(e => { console.error('Ilha dos Espelhos:', e); this.vindo = null; });
   }
   trocar(minha) {
