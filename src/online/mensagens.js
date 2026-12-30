@@ -3,7 +3,7 @@
 import { ESPECIES, FORMAS, NIVEL_MAXIMO, formaPorNivel } from '../luta/dados.js';
 import { MAR } from '../regras/terreno.js';
 
-export const VERSAO = 8;                 // mudou mensagem ou regra de luta: aumentar. Versões diferentes não se misturam.
+export const VERSAO = 9;                 // mudou mensagem ou regra de luta: aumentar. Versões diferentes não se misturam.
 export const LOTACAO = 12, MUNDOS = 8, TAMANHO_MAXIMO = 6000;
 /** O que a pessoa está fazendo. Só quem está em livre pode ser chamado para duelar. */
 export const ESTADO = { livre: 0, luta: 1, conversa: 2, evolucao: 3, duelo: 4, pausa: 5 };
