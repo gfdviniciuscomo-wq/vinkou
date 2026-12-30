@@ -16,7 +16,7 @@ export class Entrada {
   #pad(dt) {
     const p = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected && p.axes.length >= 4), r = { x: 0, y: 0, cx: 0, cy: 0, b: [], n: [] }; if (!p) { this.antes = []; return this.#dedos(r); }
     const eixo = (x, y) => { const m = Math.hypot(x, y); if (m < ZONA) return [0, 0]; const k = Math.min(1, (m - ZONA) / (.95 - ZONA)) / m; return [x * k, y * k]; }; // zona morta redonda
-    [r.x, r.y] = eixo(p.axes[0], p.axes[1]); [r.cx, r.cy] = eixo(p.axes[2], p.axes[3]); r.b = p.buttons.map(b => b.pressed || b.value > .4); r.n = r.b.map((b, i) => b && !this.antes[i]); this.antes = r.b; if (r.x || r.y || r.cx || r.cy || r.n.some(Boolean)) this.modo = 'controle'; return this.#dedos(r);
+    [r.x, r.y] = eixo(p.axes[0], p.axes[1]); [r.cx, r.cy] = eixo(p.axes[2], p.axes[3]); r.b = p.buttons.map(b => b.pressed || b.value > .4); r.n = r.b.map((b, i) => b && !this.antes[i]); this.antes = r.b; this.xbox = /xbox|xinput|045e/i.test(p.id || ''); if (r.x || r.y || r.cx || r.cy || r.n.some(Boolean)) this.modo = 'controle'; return this.#dedos(r);
   }
   /** Soma os botões da tela do celular aos do controle. */
   #dedos(r) { const q = this.tq; if (q.x || q.y) { r.x = q.x; r.y = q.y; } for (const i of q.b) r.b[i] = true; for (const i of q.n) r.b[i] = r.n[i] = true; q.n.clear(); return r; }

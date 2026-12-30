@@ -167,7 +167,7 @@ export function abafar(seg = 2, ate = .15) { if (!C || !tocando) return; const v
 
 // ---------- música da evolução ----------
 // Uma peça só, escrita em segundos da cena: os três golpes caem em 3, 4 e 5 s, os detalhes em 7, 7,75 e 8,5 e o estouro em 10 s.
-const EVO = (() => {
+const TEMA = (() => {
   const N = [], n = (t, i, m, d, v) => { for (const x of [m].flat()) N.push([t, i, x, d, v]); };
   n(0, 'cama', [38, 50, 57, 62], 2.1, .9); n(2, 'cama', [46, 53, 58, 65], 1.05, 1);
   [62, 69, 74, 77, 76, 81, 86, 89].forEach((m, k) => n(.35 + k * .2, 'sino', m, .5, .22 + k * .035)); n(2, 'sino', [74, 81, 86, 90], 1.4, .4); n(2, 'tambor', 38, .5, .9); n(2, 'bumbo', 0, 0, .7);
@@ -187,6 +187,20 @@ const EVO = (() => {
   [[11, [55, 59, 62, 67], 31], [11.75, [57, 61, 64, 69], 33], [12.25, [50, 57, 62, 66, 69], 38]].forEach(([t, ac, b], k) => { const d = [.7, .45, 1.5][k]; n(t, 'metal', ac, Math.min(1, d), .6); n(t, 'cama', ac, d, 1.3); n(t, 'baixo', b, d, .8); n(t, 'bumbo', 0, 0, 1); n(t, 'tambor', b + 7, .4, .8); }); for (let j = 0; j < 9; j++) n(10.25 + j * .25, 'prato', 0, 0, j % 2 ? .7 : 1);
   return N.sort((a, b) => a[0] - b[0]);
 })();
+// a última fase, a Transformação Lendária: coração no silêncio, tensão que sobe a cada peça, sinos na coroa, silêncio e o hino. Os tempos são os de evolucao-lendaria.js
+const LENDA = (() => { const N = [], O = 13.2, n = (t, i, m, d, v) => { for (const x of [m].flat()) N.push([O + t, i, x, d, v]); };
+  [.35, 1.15, 1.95, 2.7, 3.35].forEach((t, k) => { n(t, 'bumbo', 0, 0, .75 + k * .08); n(t + .19, 'bumbo', 0, 0, .5 + k * .06); }); n(1.7, 'cama', [38, 50], 2.4, 1.1); n(2.6, 'cama', [57, 62], 1.6, .9); [[1.8, 74], [2.3, 77], [2.8, 81], [3.3, 86]].forEach(([t, m]) => n(t, 'sino', m, 1, .22));
+  // as peças: um acorde por encaixe, sempre subindo, com cordas correndo por baixo
+  const H = [[4.2, [50, 57, 62], 38], [4.85, [50, 58, 62], 34], [5.5, [53, 60, 65], 41], [6.1, [55, 62, 67], 43], [6.65, [57, 64, 69], 45], [7.5, [58, 65, 70, 74], 34], [8.2, [60, 67, 72], 36], [8.6, [62, 69, 74], 38], [9.9, [57, 61, 64, 69, 76], 33]];
+  H.forEach(([t, ac, b], k) => { n(t, 'metal', ac, .5, .5 + k * .045); n(t, 'tambor', b + 4, .4, .8 + k * .05); n(t, 'bumbo', 0, 0, .9 + k * .04); n(t, 'baixo', b, .6, .8); n(t, 'cama', ac.slice(0, 3), .7, 1); n(t, 'sino', ac.at(-1) + 24, .5, .22); const fim = H[k + 1]?.[0] ?? t; for (let x = t; x < fim - .06; x += .125) n(x, 'corda', ac[Math.round((x - t) * 8) % ac.length] + 12, .12, .26 + k * .03); if (k) [.3, .15].forEach((d, j) => n(t - d, 'tambor', b + 7 + j * 2, .15, .4 + k * .04)); });
+  for (let k = 0; k < 14; k++) n(9 + k * .0625, 'caixa', 0, 0, .15 + k * .045); n(9.9, 'metal', [81], .8, .5); n(9.9, 'cama', [45, 57, 64], 1.2, 1.3);
+  // a coroa: quase nada, só sinos
+  n(10.6, 'cama', [62, 69], 1.8, .7); [[10.7, 86], [11, 88], [11.3, 90], [11.6, 93], [11.9, 97]].forEach(([t, m], k) => n(t, 'sino', m, .9, .24 + k * .03)); n(12.2, 'sino', [86, 90, 93, 98], 1.4, .4); n(12.2, 'cama', [50, 57, 66], .7, 1);
+  for (let k = 0; k < 11; k++) { n(13.35 + k * .0625, 'caixa', 0, 0, .2 + k * .08); n(13.35 + k * .0625, 'corda', 69 + [0, 4, 7][k % 3] + (k / 3 | 0) * 4, .08, .3 + k * .05); } [13.35, 13.6, 13.85].forEach((t, k) => { n(t, 'tambor', 40 + k * 3, .25, 1 + k * .12); n(t, 'metal', [57 + k * 4, 64 + k * 4], .2, .6 + k * .1); });
+  // o hino
+  const A = 14.1; n(A, 'bumbo', 0, 0, 1.4); [[0, [50, 57, 62, 66, 69], 38], [1.1, [55, 59, 62, 67, 71], 31], [2.1, [57, 61, 64, 69, 73], 33], [3.1, [59, 62, 66, 71, 74], 35], [4.1, [55, 59, 62, 67, 71], 31], [4.85, [57, 61, 64, 69, 73], 33], [5.6, [50, 57, 62, 66, 69, 74], 38]].forEach(([t, ac, b], k, l) => { const d = (l[k + 1]?.[0] ?? 7.4) - t; n(A + t, 'metal', ac, Math.min(1.1, d), .62); n(A + t, 'cama', ac.slice(0, 4), d + .1, 1.35); n(A + t, 'baixo', b, d * .9, .9); n(A + t, 'tambor', b + 7, .5, .95); n(A + t, 'bumbo', 0, 0, 1.1); if (k < 6) for (let x = 0; x < d - .05; x += .125) n(A + t + x, 'corda', ac[(x * 8 | 0) % ac.length] + 12, .12, .3); if (k < 6) for (let x = .25; x < d - .1; x += .25) n(A + t + x, 'prato', 0, 0, x % .5 ? .7 : 1); });
+  [[0, 78, .7], [.75, 81, .3], [1.1, 86, .75], [1.85, 83, .22], [2.1, 85, .7], [2.85, 88, .22], [3.1, 90, .75], [3.85, 86, .22], [4.1, 83, .4], [4.5, 86, .3], [4.85, 88, .45], [5.3, 85, .28], [5.6, 90, 1.7]].forEach(([t, m, d]) => { n(A + t, 'metal', m, d, .62); n(A + t, 'metal', m - 12, d, .42); n(A + t, 'sino', m, d, .3); }); n(A + 5.6, 'sino', [86, 90, 93, 98], 1.6, .4);
+  return [...TEMA.filter(x => x[0] < O), ...N].sort((a, b) => a[0] - b[0]); })();
 // elo rápido da linha de formas: 3 s, pancada em 1 e forma nova em 2; cada um sobe um tom e ganha instrumentos
 const ELO = (() => { const N = [], n = (t, i, m, d, v, min = 0) => { for (const x of [m].flat()) N.push([t, i, x, d, v, min]); };
   for (let j = 0; j < 24; j++) n(j * .125, 'corda', [62, 65, 69, 74, 69, 65][j % 6] + (j > 7 && j < 16 ? 5 : j > 15 ? 7 : 0), .12, .3 + (j % 4 ? 0 : .12)); for (let j = 0; j < 6; j++) { n(j * .5, 'bumbo', 0, 0, .75); n(j * .5 + .25, 'prato', 0, 0, .8, 1); n(j * .5 + .25, 'caixa', 0, 0, .45, 2); }
@@ -195,7 +209,7 @@ const ELO = (() => { const N = [], n = (t, i, m, d, v, min = 0) => { for (const 
 // cada sentimento toca no seu tom e com o seu instrumento cantando por cima
 const EVO_JEITO = { coragem: [0, 'metal'], verdade: [-2, 'flauta'], amizade: [3, 'corda'], forca: [-4, 'metal'], alegria: [5, 'corda'], liberdade: [2, 'flauta'], paz: [-1, 'sino'], sabedoria: [1, 'sino'], esperanca: [4, 'flauta'], sonho: [-3, 'sino'] };
 /** Música que segue o relógio da cena: chame passo(t) a cada quadro. Se a cena para, ela para junto. */
-export function trilhaEvolucao(id) {
+export function trilhaEvolucao(id, lendaria = false) { const EVO = lendaria ? LENDA : TEMA;
   musica(null); let i = 0, g = null, e = 0, en = -1; const [tomE, canta] = EVO_JEITO[id] || EVO_JEITO.coragem;
   return {
     /** Elo n (de total) da linha de formas, no segundo s dele. */

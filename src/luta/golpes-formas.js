@@ -30,7 +30,7 @@ const MOLDES = {
 };
 // Quanto cada forma pesa. Bate mais forte e demora mais a voltar, na mesma medida: impacto maior sem mudar a conta da luta.
 // (A força a mais de verdade é a da tabela FORCA_FORMA e a dos atributos.) vinculo: preparo do golpe final, cada vez mais longo.
-const PESO = { filhote: { golpe: 1, vinculo: .95, forca: 1 }, super: { golpe: 1.08, vinculo: 1.05, forca: 1.03 }, suprema: { golpe: 1.16, vinculo: 1.2, forca: 1.06 }, ultra: { golpe: 1.25, vinculo: 1.4, forca: 1.1 } };
+const PESO = { filhote: { golpe: 1, vinculo: .95, forca: 1 }, super: { golpe: 1.08, vinculo: 1.05, forca: 1.03 }, suprema: { golpe: 1.16, vinculo: 1.2, forca: 1.06 }, ultra: { golpe: 1.25, vinculo: 1.4, forca: 1.1 }, lendaria: { golpe: 1.32, vinculo: 1.5, forca: 1.14 } };
 const ef = (tipo, dura = 0, valor = 0) => ({ tipo, dura, valor });
 // Efeitos de cada um, os mesmos que já tinha: [terceiro golpe, quarto, Vínculo], de que atributo vem o quarto e o Vínculo, e extras do terceiro.
 const SENTE = {
@@ -45,7 +45,7 @@ const SENTE = {
   esperanca: [null, null, ef('empurra', 0, 1.5), 'poder', 'poder'],
   sonho: [ef('tonto', .6), ef('lento', 1.5, .6), ef('tonto', .7), 'poder', 'poder'],
 };
-export const ORDEM_FORMAS = ['filhote', 'super', 'suprema', 'ultra'];
+export const ORDEM_FORMAS = ['filhote', 'super', 'suprema', 'ultra', 'lendaria'];
 
 // ---- Os dez sentimentos ---- (null: fica com o quarto golpe que a segunda forma já tinha)
 const LISTA = {
@@ -150,6 +150,20 @@ const LISTA = {
       'O Sonho Maior | Earea | flutua | sigilo avatar halo disco arma:ceu orbita:12 | onda:2 | nevoa vortice pilar onda:4 estilhaco:14'],
   },
 };
+// ---- A Lendária (nível 120) ---- os mesmos moldes da Ultra, golpe a golpe: o que muda é o tamanho do espetáculo
+const LENDARIA = {
+  coragem: ['Talho do Rei Leão | lamina | corte | asas | corte:0:3 p:arco:0 | pilar x', 'Investida Solar | avanco | estoca | asas arma:lanca | onda corte:12:3 | x:2 onda:2 estilhaco:12', 'Coroa de Mil Chamas | volta | gira | orbitaA:8 sigilo | roda:3 onda:3 | pilar:10', 'Juízo de Fogo | desaba | alto | arma:cai sigiloA | fenda corte:88 | pilar erupcao:12 onda:3', 'Coração do Leão | Earea | flutua | sigilo avatar asas halo disco arma:ceu orbita:14 | onda:3 fenda | x:3 pilar pilar:10 onda:5 estilhaco:18'],
+  verdade: ['Tridente Triplo | lamina | estoca | orbitaA:4 | p:armas:3 corte:4 | x estilhaco:8', 'Salto do Abismo | pulo | mergulho | arma:cai asas | onda:3 | vortice onda:3', 'Tromba dos Sete Mares | medio | ergue | orbita:12 sigilo | p:mare:1 onda | vortice onda:2', 'Muralha do Oceano | jorro | alto | asas halo | p:mare:1.8 onda:2 | erupcao:14 onda:3', 'A Última Verdade | Earea | flutua | sigilo avatar asas halo disco arma:ceu chuvaA:12 | onda:3 | vortice erupcao:16 onda:5 estilhaco:18'],
+  amizade: ['Escudos da Clareira | lamina | corte | asas | p:armas:3 corte:0:2 | flor:9', 'Muralha Viva | avanco | escudo | arma:lanca orbita:8 | onda:3 | onda:3 flor:8', 'Floresta em Marcha | medio | ergue | orbita:12 sigilo | p:materia:9 onda | flor:14 onda:2', 'Raiz do Mundo | desaba | alto | chuva:1:3.8 sigiloA | onda:2 | cipos erupcao:14 onda:3', 'Todos Juntos | Earea | flutua | sigilo avatar asas halo disco orbitaA:8 | onda:3 | prisaoA:8 cipos flor:18 onda:5'],
+  forca: ['Murro do Vulcão | lamina | estoca | arma:lanca | p:arma:.9 onda:2 | erupcao:8 onda', 'Trombada da Cordilheira | avanco | escudo | orbita:12 | onda:3 | erupcao:10 onda:3', 'Meteoro de Âmbar | medio | ergue | orbita:14 sigilo | p:materia:9 onda | erupcao:11 onda:2', 'Chuva de Montanhas | desaba | alto | chuva:9:1.8 sigiloA | onda:3 | erupcao:14 onda:3', 'O Peso do Mundo | Earea | flutua | sigilo avatar asas halo arma:ceu orbita:14 | fenda onda:3 | erupcao:18 pilar onda:5 estilhaco:20'],
+  alegria: ['Argola Relâmpago | seta | tiro | orbita:9 | p:armas:3 | raio:3 confete', 'Entrada do Rei da Festa | avanco | gira | asas orbita:6 | roda:3 onda | raio:5 confete onda', 'Carrossel do Trovão | volta | gira | orbitaA:8 sigilo | roda:3 onda:3 | raio:7 confete', 'Gargalhada do Céu | desaba | alto | arma:cai sigiloA | onda:3 | raio:11 onda:3', 'A Maior Festa do Mundo | Earea | flutua | sigilo avatar asas halo disco orbitaA:8 | roda:3 onda:3 | raio:16 pilar confete:2 onda:5'],
+  liberdade: ['Flecha do Horizonte | seta | tiro | arma:segura halo | p:arma:1.2 onda | vortice', 'Corte dos Quatro Ventos | avanco | corte | asas | corte:0:4 | x:2 onda:2', 'Furacão Alado | medio | ergue | asas orbita:14 sigilo | p:roda onda | vortice onda:3', 'Olho do Mundo | desaba | ergue | sigiloA orbitaA:8 | roda:3 onda | vortice cortes:8 onda:3', 'Voo Sem Fim | Einv | flutua | sigilo avatar asas halo disco arma:segura chuvaA:12 | corte:0:4 onda:3 | vortice cortes:10 x:2 onda:5'],
+  paz: ['Lua Crescente | lamina | corte | arma:gira halo | corte:0:3 p:arco:0 | erupcao:8', 'Abraço Gelado | avanco | escudo | orbita:14 | onda:3 | erupcao:10 onda:2', 'Avalanche Serena | medio | ergue | orbita:12 sigilo | p:roda onda | erupcao:11 onda:2', 'Noite de Mil Neves | desaba | ergue | chuva:16:1.4 sigiloA | onda:2 | erupcao:14 onda:3', 'Silêncio do Mundo | Earea | flutua | sigilo avatar asas halo disco arma:ceu | onda:4 | erupcao:18 pilar onda:5 estilhaco:18'],
+  sabedoria: ['Engrenagem do Tempo | lamina | gira | orbita:11 | p:materias:3 roda:2 | cortes:5', 'Pêndulo Eterno | pulo | mergulho | arma:gira asas | onda:3 | onda:3 estilhaco:12', 'Disco das Estrelas | medio | ergue | orbita:12 sigilo | p:roda onda | onda:3 estilhaco:12', 'Última Badalada | desaba | alto | chuva:1:4.4 sigiloA | onda:2 | prisao:14 erupcao:10 onda:3', 'Todas as Respostas | Earea | flutua | sigilo avatar asas halo disco arma:ceu orbita:14 | onda:3 | prisao:16 pilar onda:5 estilhaco:18'],
+  esperanca: ['Lança do Amanhecer | seta | estoca | asas halo | p:materias:3 onda | pilar x', 'Voo do Sol Nascente | avanco | estoca | asas arma:lanca | corte:0:4 | x:2 onda:3', 'Cometa da Promessa | medio | ergue | asas orbita:12 sigilo | p:bola:1.6 onda | onda:2 pilar:5', 'Meio-Dia Sem Fim | desaba | ergue | disco sigiloA halo | onda:2 | pilar pilar:9 onda:3', 'O Sol de Todos | Earea | flutua | sigilo avatar asas halo disco arma:ceu orbita:12 | onda:4 | pilar pilar:12 onda:5 estilhaco:18'],
+  sonho: ['Chaves da Lua | lamina | tiro | orbitaA:4 halo | p:armas:3 | nevoa x', 'Salto da Via Láctea | pulo | mergulho | orbita:8 | nevoa onda:2 | vortice onda:3', 'Névoa de Mil Estrelas | sono | gira | sigiloA orbita:14 halo | onda:3 | nevoa orbitaB:14 onda:2', 'Porta do Infinito | jorro | ergue | halo disco | p:porta:1.7 onda | nevoa vortice prisao:11 onda:3', 'O Sonho que Não Acaba | Earea | flutua | sigilo avatar asas halo disco arma:ceu orbita:14 | onda:3 | nevoa vortice pilar onda:5 estilhaco:18'],
+};
+for (const e in LENDARIA) LISTA[e].lendaria = LENDARIA[e];
 // ---- Os chefes da ilha do mal ---- quatro golpes por forma, com avisos longos; o quarto é o final deles (não têm barra de Vínculo).
 const MOLDES_CHEFE = {
   tiro: ['projetil', 12, 9, .45, 2.6, { raio: .35, vel: 7.5 }, ef('empurra', 0, .6)],
@@ -183,6 +197,7 @@ const CHEFES = {
     super: ['Brilho Enganoso | lamina | corte | halo | corte:30 p:arco:30 | estilhaco:8', 'Troca de Lugar | avanco | gira | orbita:6 | corte:0:3 | x:2', 'Vitrine Partida | cai | ergue | sigiloA chuva:8:1.2 | onda | prisao:8 estilhaco:9', 'Meia Verdade | fim | gira | sigilo halo arma:gira | roda:2 onda:3 | estilhaco:12 vortice'],
     suprema: ['Leque de Luzes | lamina | tiro | orbitaA:3 | p:armas:3 | x estilhaco:8', 'Queda Ensaiada | pulo | mergulho | arma:cai | corte:80 onda | estilhaco:10 onda:2', 'Labirinto de Vidro | cai | ergue | sigiloA orbita:10 chuva:9:1.4 | onda | prisao:12 estilhaco:10', 'Máscara de Festa | fim | ergue | sigilo halo disco | roda:3 onda:3 | estilhaco:14 vortice'],
     ultra: ['Mil Promessas | lamina | gira | arma:gira orbita:9 | p:materias:3 corte:0:2 | x:2 estilhaco:9', 'Reflexo Traiçoeiro | avanco | corte | arma:varre | corte:0:4 | x:2 onda:2', 'Céu de Espelhos | cai | ergue | disco sigiloA chuva:14:1.6 | onda:2 | prisao:10 estilhaco:16 onda', 'A Grande Mentira | fim | flutua | sigilo avatar halo disco arma:gira | roda:3 onda:5 | vortice estilhaco:16 cortes:8'],
+    lendaria: ['Mil Reflexos | lamina | gira | arma:gira orbita:11 | p:materias:3 corte:0:3 | x:2 estilhaco:11', 'Espelho Partido | avanco | corte | arma:varre asas | corte:0:4 | x:2 onda:3', 'Palácio de Cacos | cai | ergue | disco sigiloA chuva:16:1.7 | onda:2 | prisao:12 estilhaco:18 onda:2', 'A Mentira Perfeita | fim | flutua | sigilo avatar asas halo disco arma:gira | roda:3 onda:5 | vortice estilhaco:18 cortes:10'],
   },
 };
 // Golpes automáticos de perto: nada de cabeçada, sopro ou rolada. [nome, corpo, sai, bate], dois por espécie nas formas grandes; na segunda forma, um novo no lugar da cabeçada.
@@ -200,16 +215,16 @@ const AUTO_FILHOTE = { // o que sobra da lista de antes, sem golpe de bebê; 'no
 };
 // Acerto fino, medido por simulação (ferramentas/golpes.mjs equilibrio): multiplica a força de todos os golpes daquela forma. A do rápido nunca passa de 14: acima disso o motor o trata como golpe forte.
 const ACERTO = {
-  coragem: { filhote: 0.943, super: 1.001, suprema: 0.902, ultra: 0.916 },
-  verdade: { filhote: 0.939, super: 1.098, suprema: 0.901, ultra: 1.126 },
-  amizade: { filhote: 0.818, super: 0.871, suprema: 0.962, ultra: 0.869 },
-  forca: { filhote: 0.912, super: 0.833, suprema: 1.123, ultra: 0.853 },
-  alegria: { filhote: 1.018, super: 1.183, suprema: 0.917, ultra: 0.964 },
-  liberdade: { filhote: 1.139, super: 0.967, suprema: 1.234, ultra: 0.981 },
-  paz: { filhote: 1.085, super: 0.961, suprema: 1.178, ultra: 0.997 },
-  sabedoria: { filhote: 1.186, super: 1.335, suprema: 0.883, ultra: 1.259 },
-  esperanca: { filhote: 0.936, super: 0.871, suprema: 1.028, ultra: 0.941 },
-  sonho: { filhote: 1.060, super: 0.949, suprema: 0.922, ultra: 1.142 },
+  coragem: { filhote: 0.943, super: 1.001, suprema: 0.902, ultra: 0.916, lendaria: 0.915 },
+  verdade: { filhote: 0.939, super: 1.098, suprema: 0.901, ultra: 1.126, lendaria: 1.178 },
+  amizade: { filhote: 0.818, super: 0.871, suprema: 0.962, ultra: 0.869, lendaria: 0.993 },
+  forca: { filhote: 0.912, super: 0.833, suprema: 1.123, ultra: 0.853, lendaria: 0.838 },
+  alegria: { filhote: 1.018, super: 1.183, suprema: 0.917, ultra: 0.964, lendaria: 0.884 },
+  liberdade: { filhote: 1.139, super: 0.967, suprema: 1.234, ultra: 0.981, lendaria: 0.938 },
+  paz: { filhote: 1.085, super: 0.961, suprema: 1.178, ultra: 0.997, lendaria: 1.076 },
+  sabedoria: { filhote: 1.186, super: 1.335, suprema: 0.883, ultra: 1.259, lendaria: 1.177 },
+  esperanca: { filhote: 0.936, super: 0.871, suprema: 1.028, ultra: 0.941, lendaria: 0.948 },
+  sonho: { filhote: 1.060, super: 0.949, suprema: 0.922, ultra: 1.142, lendaria: 1.073 },
 };
 
 /** Todos os golpes novos, prontos para juntar a GOLPES. A receita visual vai em v. */
@@ -231,7 +246,7 @@ for (const [e, formas] of Object.entries(LISTA)) { const S = SENTE[e]; conjunto[
       if (!i) GOLPES_FORMAS[id].forca = Math.min(14, GOLPES_FORMAS[id].forca); return id; });
     const id = criar(base + 'E', partes(formas[f][4]), MOLDES, S[4], S[2], { forca: P.forca * a, recarga: 1, preparo: P.vinculo / .9 }, null, f); Object.assign(GOLPES_FORMAS[id], { especial: true, trava: .2 }); finais[e][f] = id; } }
 for (const [e, formas] of Object.entries(CHEFES)) { conjunto[e] = {};
-  for (const f of ORDEM_FORMAS) conjunto[e][f] = formas[f].map((l, i) => { const q = partes(l), k = i ? 1 + (PESO[f].golpe - 1) * .6 : 1; return criar(`${e}_${f}${i + 1}`, q, MOLDES_CHEFE, i === 1 ? 'ataque' : 'poder', MOLDES_CHEFE[q[1]][6], { forca: k * (ACERTO[e]?.[f] ?? 1), recarga: k }, null, f); }); }
+  for (const f of ORDEM_FORMAS) if (formas[f]) conjunto[e][f] = formas[f].map((l, i) => { const q = partes(l), k = i ? 1 + (PESO[f].golpe - 1) * .6 : 1; return criar(`${e}_${f}${i + 1}`, q, MOLDES_CHEFE, i === 1 ? 'ataque' : 'poder', MOLDES_CHEFE[q[1]][6], { forca: k * (ACERTO[e]?.[f] ?? 1), recarga: k }, null, f); }); }
 for (const [e, [n1, c1, s1, n2, c2, s2]] of Object.entries(AUTO)) { autos[e] = {};
   for (const f of ORDEM_FORMAS) { const l = [[n1, c1, s1], [n2, c2, s2]].slice(0, f === 'filhote' ? 1 : 2).map(([nome, corpo, sai], i) => { const id = `${e}_${f}a${i + 1}`;
       GOLPES_FORMAS[id] = { id, nome, visual: 'investida', usa: 'misto', forca: arredonda(6.5 * (ACERTO[e]?.[f] ?? 1)), alcance: 2, preparo: .3, recarga: 0, efeito: ef('empurra', 0, .45), trava: .1, raio: .3, vel: 9, centro: 'alvo', basico: true, forma: f, v: { corpo, antes: '', sai, bate: '' } }; return id; });

@@ -1,6 +1,6 @@
 // Dados dos Vinkous, golpes, vantagens e zonas. Só números e textos: nada de tela.
 
-import { CHEFES } from './chefes.js';
+import { ATE_CHEFE, CHEFES } from './chefes.js';
 import { GOLPES_FORMAS, autosDe, conjuntoDe, finalDe } from './golpes-formas.js';
 export { GOLPES_POR_FORMA } from './golpes-formas.js';
 
@@ -20,16 +20,20 @@ export const NOMES = {
 export const NOME_GUARDIAO = 'Vaziúro';
 
 export const NIVEL_MAXIMO = 150;
-export const FORMAS = ['bolinha', 'filhote', 'super', 'suprema', 'ultra'];
-export const NIVEL_FORMA = [1, 15, 35, 55, 80];
+export const FORMAS = ['bolinha', 'filhote', 'super', 'suprema', 'ultra', 'lendaria']; // lendaria: a Ultra com a armadura (visual/armadura.js), nível 120
+export const NIVEL_FORMA = [1, 15, 35, 55, 80, 120];
+/** As formas que existem para esta espécie: entre os chefes, só a Mentira chega à Lendária. */
+export const formasDe = especie => CHEFES[especie] && ATE_CHEFE[especie] !== 'lendaria' ? FORMAS.slice(0, -1) : FORMAS;
+/** Selvagem não veste armadura: do nível 120 em diante ele fica na Ultra, mais forte (ficha.js). */
+export const formaSelvagem = nivel => { const f = formaPorNivel(nivel); return f === 'lendaria' ? 'ultra' : f; };
 export const NIVEL_GOLPE = [1, 1, 5, 15];                  // o quarto golpe pede também a evolução
 const CRESCE = .08, SALTO_FORMA = 1.1;
 // ---- Evoluir no meio da luta ----
 // A força toda do nível é a da maior forma liberada. Nas menores ele tem só uma parte dela, e sobe a cada transformação.
 // Uma linha por maior forma liberada; uma coluna por forma em que ele está. Serve para qualquer lutador que diga 'liberada'.
 export const FORCA_FORMA = { // forca: ataque e poder; defesa: defesa e vida
-  forca:  { bolinha: [1], filhote: [.85, 1], super: [.77, .88, 1], suprema: [.68, .79, .89, 1], ultra: [.6, .7, .8, .9, 1] },
-  defesa: { bolinha: [1], filhote: [.92, 1], super: [.86, .93, 1], suprema: [.8, .87, .93, 1], ultra: [.75, .81, .88, .94, 1] },
+  forca:  { bolinha: [1], filhote: [.85, 1], super: [.77, .88, 1], suprema: [.68, .79, .89, 1], ultra: [.6, .7, .8, .9, 1], lendaria: [.54, .63, .72, .81, .9, 1] },
+  defesa: { bolinha: [1], filhote: [.92, 1], super: [.86, .93, 1], suprema: [.8, .87, .93, 1], ultra: [.75, .81, .88, .94, 1], lendaria: [.7, .76, .82, .88, .94, 1] },
 };
 // ligado: A CHAVE. false desliga tudo e a luta volta a ser a de antes (cada um já entra na maior forma, com toda a força).
 // enche: quanto a barra ganha do que o Vínculo ganharia (menos de 1: mais demorada). Encheu uma vez e apertou: ele passa por todas as

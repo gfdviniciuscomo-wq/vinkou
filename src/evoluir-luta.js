@@ -8,7 +8,7 @@ import { cores } from './interface.js';
 import { som, voz, abafar } from './som.js';
 const M = THREE.MathUtils, S = Math.sin, C = Math.cos, TAU = Math.PI * 2, N = 34, vai = (a, b, t) => M.clamp((t - a) / (b - a), 0, 1), solta = q => 1 - (1 - q) ** 3, E = L.EVOLUIR;
 /** Tamanho de cada forma na luta. alt: altura; raio: largura do corpo; maior: aumento do modelo (as grandes encolhem um pouco, para os dois caberem na tela). */
-export const CORPO_NA_LUTA = { bolinha: { alt: .48, raio: .27, maior: 1.65 }, filhote: { alt: .7, raio: .3, maior: 1.18 }, super: { alt: .95, raio: .37, maior: .95 }, suprema: { alt: 1.16, raio: .42, maior: .8 }, ultra: { alt: 1.3, raio: .46, maior: .72 } };
+export const CORPO_NA_LUTA = { bolinha: { alt: .48, raio: .27, maior: 1.65 }, filhote: { alt: .7, raio: .3, maior: 1.18 }, super: { alt: .95, raio: .37, maior: .95 }, suprema: { alt: 1.16, raio: .42, maior: .8 }, ultra: { alt: 1.3, raio: .46, maior: .72 }, lendaria: { alt: 1.43, raio: .5, maior: .72 } };
 /** Chefe é um pouco maior que um Vinkou da mesma forma. */
 export const corpoNaLuta = (id, forma) => { const c = CORPO_NA_LUTA[forma] || CORPO_NA_LUTA.filhote, k = L.CHEFES[id] ? forma === 'bolinha' ? 1.3 : 1.14 : 1; return k === 1 ? c : { alt: c.alt * k, raio: c.raio * k, maior: c.maior * k }; };
 const VAZIO = { cores: [0x3c3648, 0x7a3ad0, 0xc9b8ff], tam: .12, voltas: .4, gira: 4, brilho: .3 };

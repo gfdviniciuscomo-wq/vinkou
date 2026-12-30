@@ -57,7 +57,7 @@ export class HistoriaEspelhos extends Historia {
         if (this.sel.length < G.quantos) for (let i = 0; i < 8; i++) {
           const perto = u && !u.chefe && i < 5 && Math.hypot(e.x - u.pessoa.x, e.z - u.pessoa.z) < 40, g = perto ? u.pessoa : e, d = perto ? rnd(6, 17) : rnd(9, 26), a = rnd(0, 6.283), x = g.x + S(a) * d, z = g.z + C(a) * d; if (Math.hypot(x - e.x, z - e.z) < 6) continue;
           const zona = zonaEm(x, z); if (!zona || toca(x, z) < .7 || this.sel.some(s => Math.hypot(s.x - x, s.z - z) < 4.5)) continue;
-          const nivel = entre(this.p.nivel + sorte([-1, 0, 0, 1]), ...zona.nivel), forma = L.formaPorNivel(nivel), outras = L.ESPECIES.filter(q => q !== minha), bons = ajudamNoMato(m, zona.id, minha), especie = bons.length && Math.random() < .5 && G.escolher(bons, forma) || G.escolher(outras, forma); if (!especie) break;
+          const nivel = entre(this.p.nivel + sorte([-1, 0, 0, 1]), ...zona.nivel), forma = L.formaSelvagem(nivel), outras = L.ESPECIES.filter(q => q !== minha), bons = ajudamNoMato(m, zona.id, minha), especie = bons.length && Math.random() < .5 && G.escolher(bons, forma) || G.escolher(outras, forma); if (!especie) break;
           this.sel.push(sim.adicionar({ tipo: 'selvagem', reflexo: true, especie, nivel, zona: zona.id, forma, x, z, y: altura(x, z), rumo: rnd(0, 6), casa: [x, z], pausa: rnd(0, 1), valente: ['coragem', 'alegria', 'forca', 'amizade'].includes(especie) })); break;
         }
       }

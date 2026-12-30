@@ -17,10 +17,16 @@ function substituto(id) { // bolinha simples enquanto o modelo não existe
 }
 /** Abre o modelo uma vez só. forma: 'bolinha' ou 'filhote' (final do nome do arquivo). */
 export function buscarModelo(id, forma = 'bolinha') {
-  const k = id + '_' + forma; if (id === 'mentira' && !guardados.has(k)) guardados.set(k, import('./mentira-corpo.js').then(m => m.corpoDaMentira(forma))); // este chefe é feito por código
+  const k = id + '_' + forma; if (forma === 'lendaria' && id !== 'mentira' && !guardados.has(k)) guardados.set(k, lendaria(id)); // a Ultra com a armadura feita por código
+  if (id === 'mentira' && !guardados.has(k)) guardados.set(k, import('./mentira-corpo.js').then(m => m.corpoDaMentira(forma))); // este chefe é feito por código
   if (!guardados.has(k)) guardados.set(k, baixar(modelo(k)).then(b => loader.parseAsync(b, '')).then(g => emagrecer(g.scene)).catch(() => { guardados.delete(k); return substituto(id); })); // não veio: usa a bolinha simples e tenta de novo na próxima vez
   return guardados.get(k);
 }
+
+async function lendaria(id) {
+  const { armaduraJunta, TAMANHO } = await import('./armadura.js'), base = await buscarModelo(id, 'ultra'), g = new THREE.Group(), A = await armaduraJunta(id).catch(x => { console.error(x); return null; }); g.add(base.clone()); if (A) { g.add(A); g.scale.setScalar(TAMANHO); } const f = new THREE.Group(); f.add(g); Lend ??= await import('./armadura.js'); return f; // a escala fica por dentro: quem usa o modelo põe a sua por fora
+}
+let Lend = null;
 
 /** Tira da memória um modelo que ninguém mais usa. Se alguém ainda usar, a placa de vídeo só recebe tudo de novo. */
 export function soltarModelo(id, forma) { const k = id + '_' + forma, p = guardados.get(k); if (!p) return; guardados.delete(k); p.then(g => g.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const n of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) o.material[n]?.dispose(); o.material.dispose(); })); }
@@ -62,7 +68,7 @@ export const relogio = dt => { tempo.value += dt; };
 // Só na cena de evolução: o corpo vira uma bola de luz e desabrocha na forma nova. No jogo normal nada disto entra no programa.
 // uRijo = 1 (super, suprema e ultra): corpo, braços, espada e escudo não se deformam; a troca é uma faixa de luz (uCorte) que apaga uma forma e mostra a outra.
 // Tamanho de verdade dos modelos de cada forma, em metros. Nas três grandes o corpo é rígido: arma e escudo não entortam.
-const ALTO = { bolinha: .3, filhote: .6, super: 1, suprema: 1.45, ultra: 1.8 }, RIJO = new Set(['super', 'suprema', 'ultra']);
+const ALTO = { bolinha: .3, filhote: .6, super: 1, suprema: 1.45, ultra: 1.8, lendaria: 1.99 }, RIJO = new Set(['super', 'suprema', 'ultra', 'lendaria']);
 const PALCO_V = `uniform float uBolo,uRaioB,uMeio,uRijo; varying vec3 vPL;\n`, PALCO_F = `uniform vec2 uCorte; uniform float uBorda,uRacha; uniform vec3 uCorS; varying vec3 vPL;
 vec3 h33(vec3 p){ return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453); }
 float trinca(vec3 p){ vec3 i=floor(p),f=p-i; float a=9.,b=9.; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){ vec3 o=vec3(x,y,z); float d=length(o+h33(i+o)-f); if(d<a){ b=a; a=d; } else if(d<b) b=d; } return b-a; }\n`;
@@ -98,7 +104,7 @@ export class Vinkou {
     if (this.especie !== id) this.esquecer(); this.especie = id; this.forma = forma; let m = this.guardados.get(forma); // já vestido por guardar(): troca neste mesmo quadro
     if (!m) { const base = await buscarModelo(id, forma); if (this.especie !== id || this.forma !== forma) return; m = this.guardados.get(forma) || this.#montar(base, forma); }
     const c = this.c = CORPO[id] || CORPO.coragem, u = this.u, s = corDe(id);
-    u.uAlt.value = forma === 'ultra' && CHEFES[id] ? 1.95 : ALTO[forma] ?? .6; u.uPes.value = forma === 'bolinha' ? 0.001 : Array.isArray(c.pes) ? c.pes[Object.keys(ALTO).indexOf(forma)] : c.pes; u.uPele.value.set(c.pele); u.uPeleB.value.set(CHEFES[id]?.cores.palpebraB ?? c.pele); u.uLuz.value.set(s.luz); u.uTemOlho.value = forma !== 'bolinha' ? 1 : id === 'paz' ? 0 : id === 'alegria' ? .75 : 1; /* .75: só um olho aberto; a boca fica no lugar do outro */ u.uCauda.value = c.cauda * .5; u.uTr.value = c.tremor;
+    u.uAlt.value = /ultra|lendaria/.test(forma) && CHEFES[id] ? 1.95 : ALTO[forma] ?? .6; u.uPes.value = forma === 'bolinha' ? 0.001 : Array.isArray(c.pes) ? c.pes[Object.keys(ALTO).indexOf(forma)] : c.pes; u.uPele.value.set(c.pele); u.uPeleB.value.set(CHEFES[id]?.cores.palpebraB ?? c.pele); u.uLuz.value.set(s.luz); u.uTemOlho.value = forma !== 'bolinha' ? 1 : id === 'paz' ? 0 : id === 'alegria' ? .75 : 1; /* .75: só um olho aberto; a boca fica no lugar do outro */ u.uCauda.value = c.cauda * .5; u.uTr.value = c.tremor;
     this.eixo.clear(); for (const g of this.guardados.values()) if (g !== m) { g.visible = false; this.eixo.add(g); } m.visible = true; m.scale.setScalar(1); m.userData.aquece = 0; this.eixo.add(m); if (surge) this.cresce = .15;
   }
   /** Deixa uma forma pronta para aparecer sem travar: monta o corpo e desenha alguns quadros dele, minúsculo, para a placa de vídeo conhecer. */
@@ -110,10 +116,10 @@ export class Vinkou {
   /** Solta as formas guardadas que não estão na tela. */
   esquecer() { for (const m of this.guardados.values()) if (!m.visible || m.userData.aquece) { m.removeFromParent(); m.traverse(o => { if (o.isMesh) o.material.dispose(); }); } this.guardados.clear(); }
   #montar(base, forma) {
-    const m = base.clone(), u = this.u, rijo = RIJO.has(forma);
-    m.traverse(o => { if (!o.isMesh) return; const rosto = o.name.includes('rosto') || /rosto/.test(o.material.name); o.material = vestir(o.material, u, rosto && !!o.material.map, !!this.palco, rijo); this.acabamento?.(o.material, rosto); o.castShadow = !rosto; o.receiveShadow = true; if (o.material.transparent) { o.material.depthWrite = true; o.material.opacity = Math.max(.8, o.material.opacity); o.renderOrder = 2; } });
+    const m = base.clone(), u = this.u, rijo = RIJO.has(forma); let arm = null; m.userData.asas = [];
+    m.traverse(o => { if (o.userData.asa) m.userData.asas.push(o); if (!o.isMesh) return; if (o.userData.arm) { arm ??= Lend.vestirArmadura(o.userData.id, u, tempo); o.material = arm[o.userData.arm]; o.castShadow = o.userData.arm === 'metal'; return; } const rosto = o.name.includes('rosto') || /rosto/.test(o.material.name); o.material = vestir(o.material, u, rosto && !!o.material.map, !!this.palco, rijo); this.acabamento?.(o.material, rosto); o.castShadow = !rosto; o.receiveShadow = true; if (o.material.transparent) { o.material.depthWrite = true; o.material.opacity = Math.max(.8, o.material.opacity); o.renderOrder = 2; } });
     if (!/bolinha|filhote/.test(forma)) { // formas altas de água: primeiro só a profundidade, depois a cor. Assim uma perna não aparece em retalhos por cima da outra; o manto vem por último
-      const agua = []; m.traverse(o => { if (o.isMesh && o.material.transparent) agua.push(o); });
+      const agua = []; m.traverse(o => { if (o.isMesh && !o.userData.arm && o.material.transparent) agua.push(o); });
       for (const o of agua) { const n = /manto/.test(o.material.name) ? 4 : 2, f = o.clone(); f.material = vestir(o.material, u, false, !!this.palco, rijo); f.material.colorWrite = false; f.castShadow = f.receiveShadow = false; f.renderOrder = n; o.renderOrder = n + 1; o.parent.add(f); }
     }
     return m;
@@ -128,6 +134,7 @@ export class Vinkou {
   atualizar(e, dt) {
     if (e.especie !== this.especie || (e.forma || 'bolinha') !== this.forma) this.trocar(e.especie, e.forma, !this.semSurgir);
     for (const m of this.guardados.values()) if (m.userData.aquece && !--m.userData.aquece) { m.visible = false; m.traverse(o => { if (o.isMesh) o.frustumCulled = true; }); }
+    if (this.forma === 'lendaria') { const m = this.guardados.get('lendaria') || this.eixo.children.find(q => q.visible); if (m?.userData.asas) for (const o of m.userData.asas) { const a = Math.sin(this.t * 1.9) * .06 + (this.pose?.asa || 0) * .22; o.rotation.set(0, a * o.userData.asa, 0); } }
     const u = this.u, c = this.c || CORPO.coragem, fil = this.forma !== 'bolinha', p = this.pose, t = this.t += dt, flut = fil && c.pes === 0; if (!dt) dt = 1e-4;
     // quanto andou de verdade neste quadro
     const a = this.ant || e, dx = e.x - a.x, dz = e.z - a.z, d = Math.hypot(dx, dz); this.ant = { x: e.x, z: e.z }; const vel = d > 1 ? 0 : d / dt; this.v = suave(this.v, vel, 12, dt); this.fase += Math.min(16, this.v * (fil ? 7.6 : 5)) * dt;

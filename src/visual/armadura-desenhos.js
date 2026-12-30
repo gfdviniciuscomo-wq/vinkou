@@ -1,0 +1,110 @@
+// As armaduras Lendárias dos outros nove. O corpo de cada um é medido (pernas, peito, antebraço, testa), e as peças encaixam nessa medida.
+// O que muda de um para o outro fica na FICHA: cores, alturas, o tipo de ponta (chama, folha, cristal, raio...), as asas e a arma.
+import * as THREE from 'three';
+import { casca, friso, lamina, placa, gota, meiaBola, mt, toro } from './armadura.js';
+const M = THREE.MathUtils, S = Math.sin, C = Math.cos, TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
+
+// ---------- formas soltas ----------
+const chapa = (l, h = .02, furo) => { const s = new THREE.Shape(); l.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); if (furo) { const p = new THREE.Path(); p.absarc(0, 0, furo, 0, TAU); s.holes.push(p); } const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: h * .3, bevelThickness: h * .3, bevelSegments: 1, curveSegments: 20 }).translate(0, 0, -h / 2), p = g.attributes.position, k = []; g.computeBoundingBox(); const { min, max } = g.boundingBox; for (let i = 0; i < p.count; i++) k.push((p.getY(i) - min.y) / (max.y - min.y)); g.setAttribute('s', new THREE.Float32BufferAttribute(k, 1)); return g; };
+const estrela = (r, h = .03, n = 5, dentro = .46) => chapa(Array.from({ length: n * 2 }, (_, i) => { const a = i * Math.PI / n, q = i % 2 ? r * dentro : r; return [S(a) * q, C(a) * q]; }), h);
+const lua = (r, h = .03) => chapa([...Array.from({ length: 23 }, (_, i) => { const a = .62 + i / 22 * (TAU - 1.24); return [S(a) * r, C(a) * r]; }), ...Array.from({ length: 19 }, (_, i) => { const a = -(.80 + i / 18 * (TAU - 1.6)); return [S(a) * r * .74, .30 * r + C(a) * r * .74]; })], h);
+const raio = (l, h = .02) => chapa([[.10, 0], [-.10, .02], [-.02, .40], [-.17, .40], [.05, 1], [.04, .56], [.2, .58]].map(([x, y]) => [x * l * .8, y * l]), h);
+const engrenagem = (r, n = 12, h = .03, furo = .68) => chapa(Array.from({ length: n * 4 }, (_, i) => { const a = i * TAU / (n * 4), q = i % 4 < 2 ? r : r * .84; return [S(a) * q, C(a) * q]; }), h, r * furo);
+const anel = (r, g) => toro(r, g, 10, 60), pedra = r => new THREE.OctahedronGeometry(r, 0);
+
+// ---------- a ponta de cada um: chifre, espinho, pena ----------
+// devolve [geometria, material] que nasce na origem e cresce para +Y, entortando para +X quando c > 0
+const PONTA = {
+  chama: (l, c) => [[lamina({ longo: l, largo: l * .14, grosso: .5, curva: c * 1.2, cheio: .28 }), 'cristal'], [lamina({ longo: l * .6, largo: l * .085, grosso: .8, curva: c * .9, cheio: .3 }), 'luz']],
+  folha: (l, c) => [[lamina({ longo: l, largo: l * .2, grosso: .14, curva: c, dobra: -.1, cheio: .45 }), 'cristal'], [lamina({ longo: l * .95, largo: l * .02, grosso: 2.4, curva: c, dobra: -.1, cheio: .3 }), 'ouro']],
+  rocha: (l, c) => [[lamina({ longo: l * .9, largo: l * .2, grosso: .85, curva: c * .3, cheio: .62, passos: 6 }), 'cristal']],
+  raio: (l, c) => [[raio(l, l * .07), 'cristal']],
+  pena: (l, c) => [[lamina({ longo: l, largo: l * .12, grosso: .2, curva: c, cheio: .62 }), 'cristal'], [lamina({ longo: l * .9, largo: l * .016, grosso: 2, curva: c * .95, cheio: .3 }), 'ouro']],
+  gelo: (l, c) => [[lamina({ longo: l, largo: l * .085, grosso: .8, curva: c * .3, cheio: .3, passos: 7 }), 'cristal'], ...[[.32, .34], [.55, .24]].flatMap(([y, k]) => [1, -1].map(s => [lamina({ longo: l * k, largo: l * .035, grosso: .8, passos: 4 }).applyMatrix4(mt([0, l * y, 0], [0, 0, -.8 * s])), 'cristal']))],
+  espada: (l, c) => [[lamina({ longo: l, largo: l * .085, grosso: .4, curva: c * .35, cheio: .75, passos: 8 }), 'cristal'], [lamina({ longo: l * .3, largo: l * .075, grosso: .75, curva: c * .1, cheio: .4 }), 'ouro']],
+  sol: (l, c) => [[lamina({ longo: l, largo: l * .1, grosso: .5, curva: c * .15, cheio: .12, passos: 6 }), 'cristal']],
+  noite: (l, c) => [[lamina({ longo: l, largo: l * .12, grosso: .45, curva: c * 1.7, cheio: .4 }), 'cristal']],
+};
+
+// nas asas as pontas são mais finas, e a luz em volta acompanha a curva
+const FINA = { raio: .8, gelo: .9, sol: .8, espada: .8, noite: .6, rocha: .7 }, CURVA = { chama: .66, folha: .55, rocha: .2, raio: 0, pena: .55, gelo: .27, espada: .28, sol: .12, noite: 1 };
+
+// ---------- as fichas ----------
+// cinto, peito, testa: alturas. ombro: [x, y]. E/D: meio do antebraço de cada lado. grosso: corpo mais largo. asas: [comprimento, ângulo, curva] de cada pena.
+const LEQUE = (n, a0, a1, l0, l1, c0 = .25, c1 = -.1) => Array.from({ length: n }, (_, i) => { const k = i / (n - 1); return [M.lerp(l0, l1, k), M.lerp(a0, a1, k), M.lerp(c0, c1, k)]; });
+export const FICHA = {
+  coragem: { cores: { metal: 0x8c0d16, ouro: 0xffbe3c, funda: 0xe8280a, luz: 0xffdc4a }, ponta: 'chama', cinto: .735, peito: 1.0, testa: 1.42, ombro: [.27, 1.19], E: [.4, .84, .0], D: [-.42, .92, .06], asas: LEQUE(6, -.32, -2.05, 1.3, .78, .34, -.1), fundo: -.36, meio: 1.12 },
+  amizade: { cores: { metal: 0x0d5a36, ouro: 0xffcb55, funda: 0x178a34, luz: 0xc6ff70 }, ponta: 'folha', cinto: .785, peito: 1.0, testa: 1.405, ombro: [.27, 1.13], E: [.42, .95, .12], D: [-.36, .93, .12], asas: LEQUE(5, -.4, -2.1, 1.25, .85, .2, -.15), fundo: -.33, meio: 1.15 },
+  forca: { cores: { metal: 0x5a2410, ouro: 0xffa62e, funda: 0xc94f04, luz: 0xffd860 }, ponta: 'rocha', cinto: .8, peito: 1.1, gola: .12, testa: 1.475, ombro: [.31, 1.22], E: [.42, 1.02, .18], D: [-.42, .93, .1], grosso: 1.35, asas: LEQUE(4, -.36, -1.75, 1.2, .72), fundo: -.4, meio: 1.15 },
+  alegria: { cores: { metal: 0x4a16c8, ouro: 0xffcf1e, funda: 0xff2f96, luz: 0xffef6a }, ponta: 'raio', cinto: .735, peito: .93, testa: 1.31, ombro: [.27, 1.07], E: [.35, .88, .12], D: [-.37, .88, .12], asas: LEQUE(5, -.4, -2.0, 1.15, .75), fundo: -.36, meio: 1.05 },
+  liberdade: { cores: { metal: 0x0a4f70, ouro: 0xffd27a, funda: 0x0fa596, luz: 0xc0fff2 }, ponta: 'pena', cinto: .765, peito: .97, testa: 1.375, ombro: [.27, 1.11], E: [.37, .92, .17], D: [-.38, .9, .1], asas: LEQUE(7, -.3, -2.2, 1.35, .75, .3, -.2), fundo: -.34, meio: 1.12 },
+  paz: { cores: { metal: 0x3a43c0, ouro: 0xe6eeff, funda: 0x4f9cff, luz: 0xecfbff }, ponta: 'gelo', cinto: .745, peito: .93, gola: .12, testa: 1.36, ombro: [.28, 1.08], E: [.4, .88, .13], D: [-.4, .86, .08], asas: LEQUE(5, -.45, -2.0, 1.15, .75), fundo: -.32, meio: 1.1 },
+  sabedoria: { cores: { metal: 0x14275f, ouro: 0xf2aa2c, funda: 0x3f7ee0, luz: 0xffeeb0 }, ponta: 'espada', cinto: .79, peito: 1.01, testa: 1.43, ombro: [.27, 1.18], E: [.33, .95, .1], D: [-.43, .92, .12], asas: LEQUE(6, -.42, -2.15, 1.25, .8), fundo: -.36, meio: 1.15 },
+  esperanca: { cores: { metal: 0xd03a70, ouro: 0xffbe34, funda: 0xff861a, luz: 0xfff4a6 }, ponta: 'sol', cinto: .825, peito: 1.04, testa: 1.45, ombro: [.27, 1.17], E: [.4, 1.05, .1], D: [-.39, 1.04, .12], asas: LEQUE(7, -.25, -2.35, 1.3, .9), fundo: -.36, meio: 1.2 },
+  sonho: { cores: { metal: 0x2c1690, ouro: 0xffcb48, funda: 0x7c40f2, luz: 0xfff2b8 }, ponta: 'noite', cinto: .775, peito: 1.0, gola: .1, testa: 1.405, ombro: [.27, 1.12], E: [.36, .95, .13], D: [-.42, .9, .12], asas: LEQUE(5, -.4, -2.05, 1.15, .75, .3, -.25), fundo: -.32, meio: 1.1 },
+};
+
+// ---------- montar ----------
+export function montarGeral(id) {
+  const F = FICHA[id], P = PONTA[F.ponta], gr = F.grosso || 1;
+  return (T, m, peca) => {
+    const corpo = T.filter(t => !/_(luz|rosto|fogo|cristal|fosco|manto)$/.test(t.nome)), nu = n => !/_(luz|rosto|fogo|cristal|fosco|manto)$/.test(n);
+    const por = (g, l, matriz) => { for (const [geo, q] of l) g.add(m.malha(geo, q, matriz)); };
+    /** Meio do que existe perto de um ponto. */
+    const centra = (c, r, vezes = 4, quem = () => true) => { c = c.clone(); for (let v = 0; v < vezes; v++) { const s = V(); let n = 0; for (const t of corpo) if (t.c.distanceTo(c) < r && quem(t)) { s.add(t.c); n++; } if (n) c.copy(s.divideScalar(n)); } return c; };
+    const mediana = l => { l.sort((a, b) => a - b); return l[l.length >> 1] ?? 0; };
+    /** Superfície da frente numa altura. */
+    const frente = (x, y, lx = .04, teto = .3) => { let z = -1; for (const t of T) if (Math.abs(t.c.x - x) < lx && Math.abs(t.c.y - y) < .035 && t.c.z < teto && nu(t.nome)) z = Math.max(z, t.c.z); return z; };
+    // pernas
+    for (const s of [1, -1]) {
+      const nome = s > 0 ? 'pernaE' : 'pernaD', g = peca(nome, [s * 1.5, -.5, .6], [s * .2, .3, .05]), meio = y => { const l = corpo.filter(t => Math.abs(t.c.y - y) < .025 && Math.sign(t.c.x) === s && Math.abs(t.c.x) > .09 && Math.abs(t.c.x) < .34 && t.c.z > -.24 && t.c.z < .26); return V(mediana(l.map(t => t.c.x)), y, mediana(l.map(t => t.c.z))); };
+      let A = meio(.18), B = meio(.36); A = centra(A, .09 * gr, 3, t => Math.abs(t.c.y - .18) < .03); B = centra(B, .09 * gr, 3, t => Math.abs(t.c.y - .36) < .03); const e = p => A.clone().lerp(B, (p.y - A.y) / (B.y - A.y)), R = .132 * gr, perto = c => c.distanceTo(e(c)) < R; g.add(m.malha(casca(T, (c, n) => c.y > .15 && c.y < .47 && Math.sign(c.x) === s && perto(c) && nu(n), p => .02 + .012 * M.smoothstep(p.y, .3, .47)), 'metal'));
+      const eixo = B.clone().sub(A).normalize(); for (const [y, gro, fo] of [[.165, .013, .028], [.315, .008, .028], [.43, .014, .034]]) g.add(m.malha(friso(corpo, e(V(0, y)), eixo, .14 * gr, gro, fo, (n, c) => c.distanceTo(e(c)) < R * 1.1), 'ouro'));
+      const k = e(V(0, .46)), z = Math.min(frente(k.x, .46, .05), k.z + .16 * gr) + .02, J = [k.x, .455, Math.max(z, k.z + .08)]; g.add(m.malha(placa(gota(.08 * gr, .25), { abraca: 3 }), 'ouro', mt(J, [-.1, s * .1, Math.PI])), m.malha(placa(gota(.058 * gr, .19), { abraca: 3 }), 'metal', mt([J[0], J[1] - .002, J[2] + .015], [-.1, s * .1, Math.PI])), m.malha(pedra(.028 * gr), 'pedra', mt([J[0], J[1] - .02, J[2] + .036], [0, 0, 0], [.8, 1.5, .6])));
+      [[.43, .26, -.9], [.33, .19, -1.15]].forEach(([y, l, a]) => { const q = e(V(0, y)); por(g, P(l, .35 * -s), mt([q.x + s * .085 * gr, y, q.z - .02], [-.45, 0, s * a])); });
+    }
+    // cintura
+    { const g = peca('cintura', [0, -.4, 1.8], [0, F.cinto, .05]), c = centra(V(0, F.cinto, .02), .24, 3, t => Math.abs(t.c.y - F.cinto) < .04), z = frente(0, F.cinto) + .03; const tronco = (n, p) => Math.abs(p.x) < .245 && p.z > -.21 && p.z < .25; g.add(m.malha(friso(corpo, c, Y, .26 * gr, .021, .018, tronco), 'ouro'), m.malha(friso(corpo, c.clone().add(V(0, .035, 0)), Y, .26 * gr, .01, .018, tronco), 'metal'));
+      g.add(m.malha(placa(gota(.066, .17), { abraca: 2 }), 'ouro', mt([0, F.cinto - .01, z], [0, 0, 0])), m.malha(pedra(.038), 'pedra', mt([0, F.cinto + .01, z + .025], [0, 0, 0], [1, 1.35, .7])));
+      for (const s of [1, -1]) for (const [a, l, w] of [[.68, .3, .085], [1.28, .36, .1], [1.95, .33, .095]]) { const r = .205 * (gr > 1 ? 1.12 : 1), p = [c.x + S(a) * r * s, F.cinto - .165, c.z + C(a) * r * .9], ro = [-.42, a * s, 0]; g.add(m.malha(placa(gota(w, l), { abraca: 1.6 }), 'ouro', mt(p, ro)), m.malha(placa(gota(w * .76, l * .8), { abraca: 1.6 }), 'metal', mt([p[0] * 1.07, p[1] + .008, p[2] * 1.07 + .004], ro))); }
+    }
+    // peito
+    { const y = F.peito, g = peca('peito', [0, .3, 2.2], [0, y, .1]), z = frente(0, y) + .035; g.add(m.malha(casca(T, (c, n) => c.y > y - .11 && c.y < y + (F.gola ?? .15) && Math.abs(c.x) < .215 * gr && c.z > -.2 && c.z < z + .02 && nu(n) && !/_la$/.test(n), .024), 'metal'));
+      for (const s of [1, -1]) g.add(m.malha(lamina({ longo: .28 * gr, largo: .034, grosso: .5, curva: -.42 * s, dobra: -.3 }), 'ouro', mt([.012 * s, y - .13, z - .01], [-.1, 0, -.95 * s])), m.malha(lamina({ longo: .22 * gr, largo: .026, grosso: .5, curva: -.2 * s, dobra: -.4 }), 'ouro', mt([.03 * s, y + .065, z], [-.35, 0, -.98 * s])), m.malha(lamina({ longo: .14, largo: .02, grosso: .5, curva: -.3 * s, dobra: -.3 }), 'cristal', mt([.05 * s, y - .03, z + .005], [-.1, 0, -1.15 * s])));
+      const o = [0, y + .01, z + .012]; if (F.ponta === 'sonho' || id === 'sonho') g.add(m.malha(lua(.095, .025), 'ouro', mt([0, y, z + .01])), m.malha(estrela(.05, .03), 'pedra', mt([0, y + .035, z + .025]))); else if (id === 'sabedoria') g.add(m.malha(engrenagem(.095, 10, .03, .6), 'ouro', mt(o)), m.malha(estrela(.055, .03), 'pedra', mt([0, y + .01, z + .02]))); else if (id === 'esperanca') { g.add(m.malha(estrela(.11, .025, 12, .7), 'ouro', mt(o)), m.malha(new THREE.SphereGeometry(.052, 24, 16), 'pedra', mt([0, y + .01, z + .025], [0, 0, 0], [1, 1, .6]))); } else if (id === 'alegria') g.add(m.malha(placa(gota(.07, .2), { abraca: 1.5 }), 'ouro', mt(o, [-.1, 0, Math.PI])), m.malha(raio(.13, .03), 'pedra', mt([0, y - .05, z + .035]))); else if (id === 'paz') { g.add(m.malha(anel(.075, .013), 'ouro', mt(o))); for (let i = 0; i < 6; i++) g.add(m.malha(lamina({ longo: .1, largo: .013, grosso: .9, passos: 5 }), 'pedra', mt([0, y + .01, z + .02], [0, 0, i * TAU / 6]))); } else g.add(m.malha(placa(gota(.068, .2), { abraca: 1.5 }), 'ouro', mt(o, [-.1, 0, Math.PI])), m.malha(pedra(.05), 'pedra', mt([0, y - .002, z + .045], [-.1, 0, 0], [.8, 1.35, .55]))); }
+    // ombros
+    for (const s of [1, -1]) {
+      const [ox, oy] = F.ombro, q = centra(V(ox * s, oy, 0), .11, 2), o = [ox * s, oy, M.clamp(q.z, -.1, .14)], g = peca(s > 0 ? 'ombroE' : 'ombroD', [s * 2, .9, .2], [...o]), concha = (r, y, x, esc, gi) => { const h = meiaBola(r); return [m.malha(h, 'metal', mt([o[0] + x * s, o[1] + y, o[2]], [0, 0, gi * s], esc)), m.malha(toro(r * .985, .0125, 8, 44).rotateX(Math.PI / 2).translate(0, r * .13, 0), 'ouro', mt([o[0] + x * s, o[1] + y, o[2]], [0, 0, gi * s], esc))]; }; const k = gr > 1 ? 1.22 : 1.08;
+      g.add(...concha(.14 * k, -.01, .035, [1.05, .8, 1.1], -.62), ...concha(.12 * k, .055, .005, [1.05, .84, 1.05], -.42)); [[.07, .13, .0, .36, -.42, -.12], [.13, .085, .03, .28, -.9, .1], [.12, .085, -.06, .26, -.75, -.5]].forEach(([x, y, z, l, a, b]) => { const w = [o[0] + x * k * s, o[1] + y * k, o[2] + z]; por(g, P(l * (gr > 1 ? 1.1 : 1), .34 * -s), mt(w, [b, 0, a * s])); g.add(m.malha(toro(l * .12, .01, 6, 20).rotateX(Math.PI / 2), 'ouro', mt([w[0], w[1] + .004, w[2]], [b, 0, a * s]))); });
+    }
+    // antebraços: o eixo sai da própria forma do braço
+    for (const s of [1, -1]) {
+      const r0 = .085 * gr, c = centra(V(...F[s > 0 ? 'E' : 'D']), r0 * 1.15, 3, t => /_(pele|metal|armadura|liso|la|espirito)$/.test(t.nome)), L = corpo.filter(t => t.c.distanceTo(c) < r0 * 1.5), X = [0, 0, 0, 0, 0, 0]; for (const t of L) { const d = t.c.clone().sub(c); X[0] += d.x * d.x; X[1] += d.y * d.y; X[2] += d.z * d.z; X[3] += d.x * d.y; X[4] += d.y * d.z; X[5] += d.x * d.z; } let e = V(s * .3, -.4, 1).normalize(); for (let i = 0; i < 24; i++) e.set(X[0] * e.x + X[3] * e.y + X[5] * e.z, X[3] * e.x + X[1] * e.y + X[4] * e.z, X[5] * e.x + X[4] * e.y + X[2] * e.z).normalize(); if (e.z < 0) e.negate(); if (F.eixo?.[s]) e.set(...F.eixo[s]).normalize();
+      const lado = p => { const d = p.clone().sub(c), k = d.dot(e); return [k, d.addScaledVector(e, -k).length()]; }, g = peca(s > 0 ? 'bracoE' : 'bracoD', [s * 1.9, -.1, 1], [c.x, c.y, c.z]); g.add(m.malha(casca(T, (p, n) => { const [k, r] = lado(p); return Math.abs(k) < .085 * gr && r < r0 && nu(n); }, .018), 'metal')); for (const [k, gg] of [[-.075, .013], [0, .008], [.075, .013]]) g.add(m.malha(friso(corpo, c.clone().addScaledVector(e, k * gr), e, r0 * 1.12, gg, .024, (n, p) => lado(p)[1] < r0 * 1.1), 'ouro'));
+      for (const [k, l] of [[-.05, .26], [.02, .19]]) { const p = c.clone().addScaledVector(e, k); por(g, P(l, .3 * -s), mt([p.x + s * .06 * gr, p.y + .015, p.z - .01], [-.5, 0, -.95 * s])); }
+    }
+    // coroa
+    { const y = F.testa, h = centra(V(0, y, .03), .2, 3, t => Math.abs(t.c.y - y) < .035 && Math.abs(t.c.x) < .2), g = peca('coroa', [0, 1.9, .3], [0, y, h.z]); h.x = 0; const cab = (n, p) => p.distanceTo(h) < .25; g.add(m.malha(friso(corpo, h, V(0, 1, .2), .235, .018, .014, cab), 'ouro')); let z = -1, rx = .1; for (const t of corpo) if (Math.abs(t.c.y - y) < .035 && t.c.distanceTo(h) < .24) { if (Math.abs(t.c.x) < .05) z = Math.max(z, t.c.z); rx = Math.max(rx, Math.abs(t.c.x)); } rx = Math.min(rx, .19); z = Math.min(z, h.z + .2) + .022;
+      g.add(m.malha(placa(gota(.052, .17), { abraca: 2.5 }), 'ouro', mt([0, y + .035, z], [-.3, 0, Math.PI])), m.malha(id === 'sonho' || id === 'sabedoria' ? estrela(.042, .02) : pedra(.034), 'pedra', mt([0, y + .025, z + .024], [-.3, 0, 0], id === 'sonho' || id === 'sabedoria' ? 1 : [.8, 1.4, .6]))); por(g, P(.3, 0), mt([0, y + .08, z - .03], [-.14, 0, 0]));
+      for (const s of [1, -1]) [[.42, .24, .75, -.28], [.72, .38, .3, -.55], [1.0, .3, -.1, -.95]].forEach(([, l, kz, a], i) => { const x = rx * [.55, .92, 1.02][i], w = [x * s, y + [.04, .025, -.01][i], h.z + (z - h.z) * [.82, .4, -.05][i]]; if (i === 1) g.add(m.malha(lamina({ longo: l, largo: .034, grosso: .85, curva: -.5 * s, dobra: -.32 }), 'ouro', mt(w, [-.3, 0, a * s]))); else por(g, P(l, .3 * -s), mt(w, [-.25 - i * .15, 0, a * s])); });
+    }
+    // asas: abrem na explosão. Cada pena é um grupo que gira na raiz
+    { const g = peca('asas', [0, 1, -2.6], [0, F.meio, F.fundo]), z = F.fundo; g.add(m.malha(id === 'sabedoria' ? engrenagem(.27, 14, .035, .7) : anel(.21, .017), 'ouro', mt([0, F.meio, z])), m.malha(anel(.16, .008), 'pedra', mt([0, F.meio, z]))); const n = F.asas.length;
+      for (const s of [1, -1]) F.asas.forEach(([l, a, c], i) => { const r = [-.2, -.28 * s, a * s], asa = new THREE.Group(); asa.userData.pena = { s, i: i * 5 / n, r }; asa.position.set(.14 * s, F.meio + .08 - i * .16 / n, z - .02 - i * .01); asa.rotation.set(...r, 'YXZ'); asa.add(m.malha(lamina({ longo: l * 1.02, largo: l * .1, grosso: .2, curva: c * -s * CURVA[F.ponta], cheio: .45, passos: 18 }), 'asa')); for (const [geo, q] of P(l, c * -s)) asa.add(m.malha(q === 'luz' ? geo : geo.scale(FINA[F.ponta] ?? .55, 1, 1), q)); asa.add(m.malha(lamina({ longo: l * .26, largo: l * .07, grosso: .55, curva: c * s * -.3, cheio: .35 }), 'ouro')); if (id === 'sonho') asa.add(m.malha(estrela(.055 + .02 * (i % 2), .02), 'pedra', mt([c * -s * l * 1.7 * .9, l * 1.02, 0]))); g.add(asa); });
+      if (id === 'sonho') for (const s of [1, -1]) g.add(m.malha(lua(.34, .03), 'cristal', mt([.3 * s, F.meio + .42, z - .06], [0, 0, .75 * s]))); if (id === 'paz') for (let i = 0; i < 6; i++) por(g, P(.42, 0), mt([0, F.meio + .52, z - .05], [0, 0, i * TAU / 6]));
+    }
+    // a arma
+    { const roda = (g, c, r, n, l, rot = [0, 0, 0], q = 'ouro', fase = 0) => { const w = new THREE.Group(); w.applyMatrix4(mt(c, rot)); w.add(m.malha(anel(r, .013), q), m.malha(anel(r * .93, .006), 'pedra')); for (let i = 0; i < n; i++) { const a = fase + i * TAU / n; por(w, P(l, .0), mt([-S(a) * r, C(a) * r, 0], [0, 0, a])); } g.add(w); return w; }, vem = [-1.6, 1.6, 1.2];
+      ({
+        coragem() { const g = peca('tridente', vem, [-.5, 1.2, .1]), w = new THREE.Group(); w.applyMatrix4(mt([-.5, 1.1, .1], [0, 0, .19])); g.add(w); w.add(m.malha(lamina({ longo: 1.02, largo: .1, grosso: .34, curva: -.06, cheio: .55, passos: 20 }), 'cristal', mt([0, .02, 0])), m.malha(lamina({ longo: .86, largo: .045, grosso: .9, curva: -.06, cheio: .5 }), 'pedra', mt([0, .04, 0])), m.malha(pedra(.045), 'pedra', mt([0, 0, .05]))); for (const s of [1, -1]) { w.add(m.malha(lamina({ longo: .24, largo: .032, grosso: .8, curva: -.4 * s }), 'ouro', mt([0, 0, 0], [0, 0, -1.2 * s]))); por(w, P(.36, -.2 * s), mt([.07 * s, .06, 0], [0, 0, -.42 * s])); } },
+        amizade() { const g = peca('tridente', vem, [0, .95, .35]); for (const [x, y, t] of [[-.44, .93, .12], [.54, .9, -.22]]) { const w = new THREE.Group(); w.applyMatrix4(mt([x, y, .36], [0, 0, t])); g.add(w); w.add(m.malha(anel(.1, .014), 'ouro', mt([0, 0, .02])), m.malha(pedra(.055), 'pedra', mt([0, 0, .03], [0, 0, 0], [1, 1.4, .6]))); for (const [a, r, l] of [[0, .4, .3], [Math.PI, .38, .28], [1.25, .13, .24], [-1.25, .13, .24], [2.1, .12, .22], [-2.1, .12, .22]]) por(w, P(l, 0), mt([-S(a) * r, C(a) * r, 0], [0, 0, a])); } },
+        forca() { const g = peca('tridente', vem, [0, .95, .2]); for (const [x, y, z, s] of [[-.44, .9, .12, -1], [.44, 1.02, .2, 1]]) { for (const [dy, l, a, b] of [[.07, .34, -.7, -.2], [.0, .38, -1.25, .1], [-.07, .28, -1.8, .3]]) por(g, P(l, 0), mt([x + s * .1, y + dy, z], [b, 0, a * s])); g.add(m.malha(pedra(.055), 'pedra', mt([x + s * .02, y + .02, z + .13]))); } },
+        alegria() { const g = peca('tridente', vem, [0, .8, .3]); roda(g, [-.42, .6, .305], .235, 7, .2, [0, 0, 0], 'ouro', .2); roda(g, [.42, 1.12, .31], .19, 6, .17, [.25, .0, .35], 'ouro', .3); },
+        liberdade() { const g = peca('tridente', vem, [-.4, .8, .3]); for (const s of [1, -1]) { const p = [s > 0 ? -.33 : -.27, .8 + s * .42, .3]; por(g, P(.42, .35), mt(p, [0, 0, s > 0 ? -.25 : Math.PI + .45])); por(g, P(.3, .3), mt([p[0] - .1, p[1] - s * .14, .3], [0, 0, s > 0 ? .55 : Math.PI - .35])); } g.add(m.malha(pedra(.045), 'pedra', mt([-.42, .92, .33]))); const w = new THREE.Group(); w.applyMatrix4(mt([.42, 1.1, .3], [0, 0, 0])); g.add(w); w.add(m.malha(lamina({ longo: .55, largo: .05, grosso: .5, cheio: .7 }), 'cristal'), m.malha(anel(.1, .009).rotateX(1.4), 'ouro', mt([0, .16, 0])), m.malha(anel(.075, .007).rotateX(1.7), 'pedra', mt([0, .3, 0]))); },
+        paz() { const g = peca('tridente', vem, [-.5, 1.32, .22]); roda(g, [-.5, 1.32, .22], .2, 8, .19); },
+        sabedoria() { const g = peca('tridente', vem, [-.48, 1.24, .35]), w = roda(g, [-.42, 1.25, .46], .165, 8, .17, [0, 0, 0], 'ouro', .39); w.add(m.malha(estrela(.12, .03), 'pedra')); por(g, P(.34, 0), mt([-.48, 1.4, .34], [0, 0, 0])); },
+        esperanca() { const g = peca('tridente', vem, [0, 1, .3]); roda(g, [-.385, 1.18, .3], .155, 12, .16); const w = roda(g, [.41, .64, .28], .2, 10, .12, [0, 0, 0], 'ouro', .3); void w; },
+        sonho() { const g = peca('tridente', vem, [-.53, 1.6, .42]), w = new THREE.Group(); w.applyMatrix4(mt([-.53, 1.6, .42], [0, 0, .1])); g.add(w); w.add(m.malha(estrela(.1, .05), 'pedra', mt([0, .03, 0])), m.malha(lua(.21, .035), 'ouro', mt([0, .02, -.01])), m.malha(lua(.165, .045), 'cristal', mt([0, .01, 0]))); por(w, P(.26, 0), mt([0, .12, 0])); for (const s of [1, -1]) w.add(m.malha(estrela(.05, .025), 'pedra', mt([.23 * s, .17, 0]))); },
+      })[id](); }
+  };
+}

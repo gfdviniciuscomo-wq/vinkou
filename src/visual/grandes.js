@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ENXUTO } from '../enxuto.js';
 import { Vinkou, buscarModelo, soltarModelo } from './vinkou.js';
-const PESAM = new Set(['super', 'suprema', 'ultra']);
+const PESAM = new Set(['super', 'suprema', 'ultra', 'lendaria']);
 export class Grandes {
   /** quantos: selvagens grandes ao mesmo tempo. tipos: modelos diferentes guardados. */
   constructor(c) { this.c = c; this.quantos = ENXUTO ? 4 : 6; this.tipos = ENXUTO ? 3 : 5; this.prontos = new Map(); this.vindo = null; }

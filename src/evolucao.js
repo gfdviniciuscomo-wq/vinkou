@@ -12,6 +12,8 @@ import { Magia, MAGIA, F } from './visual/magia.js';
 import { Vinkou, buscarModelo } from './visual/vinkou.js';
 import { cores } from './interface.js';
 import { som, voz, trilhaEvolucao } from './som.js';
+import { temArmadura } from './visual/armadura.js';
+import { preparar, INICIO, FIM } from './evolucao-lendaria.js';
 
 const M = THREE.MathUtils, TAU = Math.PI * 2, S = Math.sin, C = Math.cos, rnd = (a, b) => a + Math.random() * (b - a), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const vai = (a, b, t) => M.clamp((t - a) / (b - a), 0, 1), liso = (a, b, t) => M.smootherstep(t, a, b), Y = altura(0, 0), MEIO = .98, H = .6; // MEIO: altura em que ele flutua
@@ -19,11 +21,11 @@ const vai = (a, b, t) => M.clamp((t - a) / (b - a), 0, 1), liso = (a, b, t) => M
 export const T = { acende: 2, golpes: [3, 4, 5], solta: .34, vira: 6.65, closes: [7, 7.75, 8.5], junta: 9.25, estouro: 10, nome: 11, fim: 13.6 };
 /** Elo rápido: pausa a cena em t = PARA, corre 3 s pelo trilho [segundo do elo, tempo da cena] e segue para o próximo ou para a cena completa. */
 const PARA = 2.03, ELO = 3, TRILHO = [[0, 4.1], [.66, 4.66], [1, 5], [1.6, 6.65], [1.98, 9.98], [2, 10], [3, 10.98]], trilho = s => { for (let i = 1; i < TRILHO.length; i++) if (s <= TRILHO[i][0]) return M.lerp(TRILHO[i - 1][1], TRILHO[i][1], (s - TRILHO[i - 1][0]) / (TRILHO[i][0] - TRILHO[i - 1][0])); return 10.98; };
-const TITULO = { super: 'Super', suprema: 'Suprema', ultra: 'Ultra' };
+const LEND = ' Lendário', TITULO = { super: 'Super', suprema: 'Suprema', ultra: 'Ultra' };
 // nomes provisórios das formas altas, ainda sem aprovação do dono
 const ALTAS = { coragem: { super: 'Bravorn', suprema: 'Bravantar', ultra: 'Bravalion' }, verdade: { super: 'Cristalume', suprema: 'Cristalmar', ultra: 'Cristavéris' }, amizade: { super: 'Folhardo', suprema: 'Folhaguar', ultra: 'Folhabrigo' }, forca: { super: 'Pedragor', suprema: 'Pedraserra', ultra: 'Pedramonte' }, alegria: { super: 'Rizaraio', suprema: 'Rizatrom', ultra: 'Rizafesta' }, liberdade: { super: 'Vivalísio', suprema: 'Vivendaval', ultra: 'Vivalivre' }, sonho: { super: 'Soninauta', suprema: 'Sonhaluar', ultra: 'Sonhastro' }, esperanca: { super: 'Solalvor', suprema: 'Solarcanjo', ultra: 'Solaurora' }, paz: { super: 'Nuvefloco', suprema: 'Nuvelunar', ultra: 'Nuvesereno' }, sabedoria: { super: 'Sabirujante', suprema: 'Sabigênio', ultra: 'Sabilúmen' } };
 /** Nome da forma. Enquanto as formas altas não têm nome próprio, usa o nome do Vinkou e a forma. */
-export const nomeForma = (L, id, forma) => L.CHEFES[id] ? L.nomeDe(id, forma) : ALTAS[id]?.[forma] ?? (TITULO[forma] ? `${L.nomeDe(id, 'filhote')} ${TITULO[forma]}` : L.nomeDe(id, forma));
+export const nomeForma = (L, id, forma) => L.CHEFES[id] ? L.nomeDe(id, forma) : (forma === 'lendaria' ? (ALTAS[id]?.ultra ?? L.nomeDe(id, 'filhote')) + LEND : ALTAS[id]?.[forma]) ?? (TITULO[forma] ? `${L.nomeDe(id, 'filhote')} ${TITULO[forma]}` : L.nomeDe(id, forma));
 /** Valor entre pontos [t, v], com passagem suave. */
 const curva = (P, t) => { if (t <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (t < P[i][0]) return M.lerp(P[i - 1][1], P[i][1], M.smoothstep(t, P[i - 1][0], P[i][0])); return P.at(-1)[1]; };
 
@@ -148,32 +150,34 @@ export class Evolucao {
     this.n = i; this.a = this.atores[i]; this.b = this.atores[i + 1]; this.k0 = this.tams[i] / this.a.alt; this.k = this.tams[i + 1] / this.b.alt; for (const v of this.atores) v.gr.visible = false; this.cacos.visible = false; this.humor = null;
     { const g = this.gc, P = []; this.b.obj.traverse(o => { if (o.isMesh) P.push(o.geometry.attributes.position); }); const A = g.attributes, N = A.iP.count, v = V3(), w = V3(); for (let i = 0; i < N; i++) { const p = P[Math.random() < .93 ? 0 : P.length - 1]; v.fromBufferAttribute(p, Math.random() * p.count | 0); v.multiplyScalar(this.k); v.y -= this.tams[this.n + 1] / 2; w.copy(v).normalize(); w.x += rnd(-.35, .35); w.y += rnd(-.2, .5); w.z += rnd(-.35, .35); w.normalize(); A.iP.setXYZ(i, v.x, v.y, v.z); A.iD.setXYZ(i, w.x, w.y, w.z); A.iR.setXYZ(i, Math.random(), Math.random(), Math.random()); } for (const k of ['iP', 'iD', 'iR']) A[k].needsUpdate = true; }
   }
-  #limpar() { for (const v of this.atores || []) { v.gr.removeFromParent(); v.sumir(); } this.atores = this.a = this.b = null; this.W = 1; this.g.atualizar(30); this.g.atualizar(30); }
+  #limpar() { this.L?.sumir(); this.L = null; for (const v of this.atores || []) { v.gr.removeFromParent(); v.sumir(); } this.atores = this.a = this.b = null; this.W = 1; this.g.atualizar(30); this.g.atualizar(30); }
   /** Existe modelo dessa forma? (this.tem: arquivos da pasta modelos) */
-  existe(id, f) { return !this.tem || this.tem.has(`${id}_${f}.glb`); }
+  existe(id, f) { if (f === 'lendaria') return temArmadura(id) && this.existe(id, 'ultra'); return !this.tem || this.tem.has(`${id}_${f}.glb`); }
   /** Desenha uma vez cada sentimento e forma na luz daqui, na tela de carregar: sem isso a primeira evolução engasga. */
   async aquecer(especies, formasL, desenhar) {
-    const l = []; for (const id of especies) for (const f of formasL) if (this.existe(id, f)) l.push(await this.#ator(id, f, .5)); l.forEach((v, i) => { v.gr.visible = true; v.gr.position.set((i % 10 - 4.5) * .5, Y + (i / 10 | 0) * .8, 0); v.u.uSil.value = .5; }); this.cam.position.set(0, Y + 1, 6); this.cam.lookAt(0, Y + .6, 0); this.cacos.visible = true; this.fx.k.uOp.value = this.fx2.k.uOp.value = this.casca.k.uOp.value = this.ut.uOp.value = .5; this.fx.k.uTopo.value = this.fx2.k.uTopo.value = 1;
+    const l = []; for (const id of especies) for (const f of formasL) if (f !== 'lendaria' && this.existe(id, f)) l.push(await this.#ator(id, f, .5)); l.forEach((v, i) => { v.gr.visible = true; v.gr.position.set((i % 10 - 4.5) * .5, Y + (i / 10 | 0) * .8, 0); v.u.uSil.value = .5; }); this.cam.position.set(0, Y + 1, 6); this.cam.lookAt(0, Y + .6, 0); this.cacos.visible = true; this.fx.k.uOp.value = this.fx2.k.uOp.value = this.casca.k.uOp.value = this.ut.uOp.value = .5; this.fx.k.uTopo.value = this.fx2.k.uTopo.value = 1;
     for (const id of especies) { this.#vestir(id); this.g.p.solta({ x: 0, y: Y + 1, z: 0, n: 3 }); this.g.clarao(0, Y + 1, 0, 0xffffff, 1); this.#raios(0xffffff, 1, 1); this.g.onda(0, Y, 0, 0xffffff, 1); this.g.poder(id, null, 0, 0, .5); this.g.atualizar(.03); desenhar(this.cena, this.cam); } for (const v of l) v.gr.removeFromParent(); this.prontos = l; /* ficam guardados: se os materiais fossem apagados, a placa jogaria fora os programas já compilados */ this.g.atualizar(30); this.g.atualizar(30); this.cacos.visible = false;
   }
 
   // ---------- tocar ----------
   /** Devolve uma promessa que termina com a tela escura (cena vista até o fim, ou pulada).
    *  linha: todas as formas em ordem, da bolinha até a que ele alcançou; a cena usa só as que têm modelo. nomes: nome de cada uma. velho/novo: letreiro final. */
-  async tocar({ especie, linha, nomes = [], velho = '', novo = '', aoVivo }) {
+  async tocar({ especie, linha, nomes = [], velho = '', novo = '', lendaria = '', aoVivo }) {
+    if (linha.at(-1) === 'lendaria') { linha = linha.slice(0, -1); lendaria = novo; novo = velho; velho = nomes.at(-3) || ''; nomes = nomes.slice(0, -1); } // a Lendária é a última fase da cena da Ultra
     const ha = linha.map((f, i) => [f, nomes[i] || '']).filter(([f], i) => i >= linha.length - 1 || this.existe(especie, f)); if (ha.length < 2) return; this.nomes = ha.map(x => x[1]);
-    await this.#montar(especie, ha.map(x => x[0])); this.t = 0; this.s = -1; this.feitos = new Set(); this.saindo = 0; this.velho = velho; this.novo = novo; this.trauma = 0; this.mola = { y: 0, vy: 0, am: 0, vam: 0, rx: 0, vrx: 0 }; this.W = this.mundo[0]; this.camA = null; this.camM = 0; this.camU = null; this.sv = {}; this.trilha = trilhaEvolucao(especie); for (const p of this.ped) p.p.set(0, 0, 0); this.ativo = true; document.body.classList.add('evolucao'); this.quadro(0); aoVivo?.(); return new Promise(ok => { this.ok = ok; });
+    await this.#montar(especie, ha.map(x => x[0])); this.lendaria = lendaria; this.L = null; this.sm = 1; if (lendaria) { const n = this.elos; this.#par(n); this.L = await preparar(this, { aro: (...a) => this.#aro(...a), onda: (...a) => this.#onda(...a), raios: (...a) => this.#raios(...a), atras: d => this.#atras(d) }); this.#par(0); } this.t = 0; this.s = -1; this.feitos = new Set(); this.saindo = 0; this.velho = velho; this.novo = novo; this.trauma = 0; this.mola = { y: 0, vy: 0, am: 0, vam: 0, rx: 0, vrx: 0 }; this.W = this.mundo[0]; this.camA = null; this.camM = 0; this.camU = null; this.sv = {}; this.trilha = trilhaEvolucao(especie, !!this.L); for (const p of this.ped) p.p.set(0, 0, 0); this.ativo = true; document.body.classList.add('evolucao'); this.quadro(0); aoVivo?.(); return new Promise(ok => { this.ok = ok; });
   }
   /** Pular: escurece e termina. Não mexe em mais nada. */
   pular() { if (this.ativo && !this.saindo && this.t > .25) { this.#sair(true); som('confirma'); return true; } return false; }
   #sair(pulou) { this.saindo = .001; this.trilha.parar(pulou ? .35 : 1.2); this.ui.preto(true); }
-  #fim() { this.ativo = false; this.trilha.parar(.1); this.ui.nomeGrande('', null, null, 0); document.querySelector('#nomeE').classList.remove('on', 'menor'); document.body.classList.remove('evolucao'); this.#limpar(); const ok = this.ok; this.ok = null; ok?.(); }
+  #fim() { this.ativo = false; this.trilha.parar(.1); this.ui.nomeGrande('', null, null, 0); document.querySelector('#nomeE').classList.remove('on', 'menor', 'longo'); document.body.classList.remove('evolucao'); this.#limpar(); const ok = this.ok; this.ok = null; ok?.(); }
   #uma(k, t0, f) { if (this.t >= t0 && !this.feitos.has(k)) { this.feitos.add(k); f(); } }
   #raios(cor, tam, dura) { const s = this.g.sprite(this.g.raios, cor); s.material.rotation = Math.random() * 6; this.g.peca(s, dura, k => { s.position.copy(this.#atras()); s.scale.setScalar(tam * (.55 + (1 - (1 - k) ** 3) * .8)); s.material.opacity = (1 - k) ** 1.3 * .85; }); }
 
   quadro(dt) {
     if (!this.ativo) return; if (this.saindo) { this.saindo += dt; if (this.saindo > .56) return this.#fim(); } const { g } = this; if (this.elos && this.n < this.elos && this.t + dt >= PARA) return this.#elo(dt); const t = this.t += dt; if (this.elos) this.#mundo(t); this.uf.uTt.value += dt * (1 + 1.6 * this.uf.uForca.value); if (!this.saindo) this.trilha.passo(t); this.ui.pular();
-    this.#eventos(t); this.#corpo(t, dt); this.#materia(t, dt); this.#luzes(t, dt); this.#camera(t, dt); g.atualizar(dt); if (t >= T.fim + (this.elos ? 1 : 0) && !this.saindo) this.#sair(false);
+    if (this.L && t >= INICIO) { this.#uma('lenda', 0, () => this.#corte()); this.sm = 1 - vai(INICIO, INICIO + 1, t); this.L.quadro(t, dt); this.#materia(t, dt); this.#luzes(t, dt); this.L.luzes(dt); this.#camera(t - INICIO, dt, false, this.L.planos); g.atualizar(dt); if (t >= FIM && !this.saindo) this.#sair(false); return; }
+    this.#eventos(t); this.#corpo(t, dt); this.#materia(t, dt); this.#luzes(t, dt); this.#camera(t, dt); g.atualizar(dt); if (!this.L && t >= T.fim + (this.elos ? 1 : 0) && !this.saindo) this.#sair(false);
   }
   // cena completa no fim da linha: o lugar termina de crescer junto com a última forma
   #mundo(t) { const n = this.mundo.length; this.#escala(M.lerp(this.mundo[n - 2], 1, t < T.vira ? 0 : liso(T.junta, T.estouro + .2, t))); if (this.elos && this.nomes[0]) this.#uma('nome0', .7, () => this.#nomeMenor(this.nomes[0], 1.1)); }
@@ -200,7 +204,7 @@ export class Evolucao {
     const w = this.#atras(); g.clarao(w.x, w.y, w.z, 0xffffff, .8 * f, .16); g.clarao(w.x, w.y, w.z, q.luz, 1.5 * f, .4); g.clarao(p.x, p.y - .2, p.z, q.luz, .4 * f, .16); this.#raios(q.luz, 1.15 * f, .3); this.#aro(q.luz, .85 * f, .5, .12); if (n) this.#aro(q.cor, .95 * f, .65, .55); if (n > 1) this.#aro(q.luz, 1.0 * f, .75, -.6); this.#onda(q.luz, 1.2 + n * .35, .55);
     g.p.solta({ x: p.x, y: p.y - .05, z: p.z, n: 14 + n * 10, esp: .16, espY: .14, vel: 3.6 * f, sobe: .5 * f, tam: .1, vida: .7, peso: 1.6, cor: [q.cor, q.luz], frame: q.det, adit: Math.max(.12, q.brilha), gira: 8, freia: 1.4 }); g.p.solta({ x: p.x, y: p.y, z: p.z, n: 10 + n * 7, vel: 4.6 * f, sobe: 1.5 * f, tam: .075, vida: .42, cor: [q.luz, q.cor], frame: F.faisca, freia: 4, gira: 9 });
   }
-  #aro(cor, raio, dura, inc, chao) { const m = new THREE.Mesh(this.gAro ??= new THREE.TorusGeometry(1, .011, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.set(inc, 0, inc * .7); m.position.copy(this.pos); if (chao) m.position.y = Y + .02; m.renderOrder = 8; this.g.peca(m, dura, k => { const e = 1 - (1 - k) ** 3; m.scale.set(raio * e + .02, (raio * e + .02) * (1 - k), raio * e + .02); m.material.opacity = (1 - k) * .9; }); }
+  #aro(cor, raio, dura, inc, chao) { const m = new THREE.Mesh(this.gAro ??= new THREE.TorusGeometry(1, .011, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.set(inc, 0, inc * .7); m.position.copy(this.pos); if (chao) m.position.y = Y + .02; m.renderOrder = 8; return this.g.peca(m, dura, k => { const e = 1 - (1 - k) ** 3; m.scale.set(raio * e + .02, (raio * e + .02) * (1 - k), raio * e + .02); m.material.opacity = (1 - k) * .9; }), m; }
   /** Anel fino de luz correndo pelo chão do símbolo. */
   #onda(cor, raio, dura) { this.#aro(cor, raio, dura, 0, true); }
   #eventos(t) {
@@ -212,7 +216,7 @@ export class Evolucao {
       som('estoura'); this.trauma = 1.25; this.cacos.visible = true; const w = this.#atras(.4); g.clarao(p.x, p.y, p.z, 0xffffff, .8, .12); g.clarao(w.x, w.y, w.z, q.luz, 2.6, .5); this.#raios(q.luz, 2.2, .4); this.#aro(q.luz, 2.2, .7, .12); this.#aro(q.cor, 2.6, .9, .6); this.#onda(q.luz, 2.6, .9);
       g.p.solta({ x: p.x, y: p.y, z: p.z, n: 60, esp: .2, espY: .3, vel: 4.6, sobe: 1.2, peso: 1.6, tam: .13, vida: 1.2, cor: [q.cor, q.luz], frame: q.det, adit: Math.max(.1, q.brilha), gira: 8, freia: 1.6 }); g.brilhos(p.x, p.y, p.z, q.luz, 20, .6); });
     this.#uma('poder', T.nome - .3, () => { som(id); });
-    this.#uma('nome', T.nome, () => { if (!this.b.rijo) this.b.gestar('crescer', 1.1); voz(id, 'forte', 1.5); this.trauma = .5; document.querySelector('#nomeE').classList.remove('menor'); this.ui.nomeGrande(this.novo + '!', this.velho ? `${this.velho} evoluiu!` : null, cores(id).c2, this.lento || (this.elos ? 3.3 : 2.5), true); this.#aro(q.luz, 1.7, .8, 0); this.#onda(q.luz, 2.2, .9); });
+    this.#uma('nome', T.nome, () => { if (!this.b.rijo) this.b.gestar('crescer', 1.1); voz(id, 'forte', 1.5); this.trauma = .5; document.querySelector('#nomeE').classList.remove('menor'); this.ui.nomeGrande(this.novo + '!', this.velho ? `${this.velho} evoluiu!` : null, cores(id).c2, this.lento || this.L && 1.9 || (this.elos ? 3.3 : 2.5), true); this.#aro(q.luz, 1.7, .8, 0); this.#onda(q.luz, 2.2, .9); });
     this.#uma('final', 12.25, () => { if (!this.b.rijo) this.b.gestar('crescer', 1.1); som(id); this.trauma = .55; this.#aro(q.luz, 1.5, .9, .1); this.#aro(q.cor, 1.8, 1, .5); this.#onda(q.luz, 1.9, .9); const w = this.#atras(.5); g.clarao(w.x, w.y, w.z, q.luz, 2.2, .7); g.p.solta({ x: 0, y: p.y - .1, z: 0, n: 48, esp: .62, espY: .3, vel: 3.4, sobe: 1.6, peso: 1.8, tam: .13, vida: 1.1, cor: [q.cor, q.luz], frame: q.det, adit: Math.max(.12, q.brilha), gira: 7, freia: 1.7 }); });
     this.#uma('voz2', T.nome + 1.35, () => { voz(id, 'feliz', 1.2); });
   }
@@ -253,8 +257,8 @@ export class Evolucao {
       if (MD === 0 || MD === 8) { rz = S(t * 7 + i) * .3; if (MD === 8) { ry = this.az || 0; rz = tt * .8 + i; } } else if (MD === 1) { rz = S(t * 3 + i) * .4; } else if (MD === 3) { rx = tt * 3 * p.b + i; rz = tt * 2.3 * p.c; } else if (MD === 4 || MD === 9) { rz = S(t * 6 + i) * .7; ry = (this.az || 0) + S(t * 3 + i) * .8; } else if (MD === 7) { rx = p.c > .5 ? Math.PI / 2 : 0; ry = p.a; rz = tt * 4 * (i % 2 ? 1 : -1); } else { rx = S(t * 2.6 + i) * .8; rz = S(t * 2.1 + i * 2) * .9; }
       if (this.rapido && t >= T.estouro) s *= 1 - .95 * M.smoothstep((S(this.az || 0) * x + C(this.az || 0) * z) / Math.hypot(x, z), -.15, .35); // a frente fica livre para ver a forma nova
       if (this.rapido) s *= (p.g < 2 ? liso(0, .45, this.s) : 1) * (1 - liso(2.45, 2.95, this.s));
-      O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.setScalar(Math.max(1e-4, s)); O.updateMatrix(); m.setMatrixAt(i, O.matrix);
-    }); m.instanceMatrix.needsUpdate = true; m.visible = t > 1.9;
+      O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.setScalar(Math.max(1e-4, s * this.sm)); O.updateMatrix(); m.setMatrixAt(i, O.matrix);
+    }); m.instanceMatrix.needsUpdate = true; m.visible = t > 1.9 && this.sm > .01;
     const sobe = this.uf.uForca.value; this.longes.forEach((l, i) => { l.a += l.v * dt * .5; l.y += dt * (.12 + l.v * 2 + sobe * 1.4) * (MD === 6 ? -.6 : 1); if (l.y > 5.5) l.y -= 10; if (l.y < -4.5) l.y += 10; O.position.set(C(l.a) * l.r, Y + l.y + .5, S(l.a) * l.r); O.rotation.set(MD === 0 ? 0 : l.e + t * l.w, l.e, MD === 0 ? S(t + i) * .2 : t * l.w * .6); O.scale.setScalar(l.s * Math.min(1, (5.5 - Math.abs(l.y - .5)) * .8)); O.updateMatrix(); this.longe.setMatrixAt(i, O.matrix); }); this.longe.instanceMatrix.needsUpdate = true;
   }
   #luzes(t, dt) {
@@ -272,13 +276,13 @@ export class Evolucao {
     if (carga > .05 && t < 5 && chance(.9)) { const a = Math.random() * TAU; g.p.solta({ x: C(a) * 1.15, y: Y + rnd(.03, .3), z: S(a) * 1.15, n: 2, tam: .09, vida: .42, cor: [q.cor, q.luz], frame: Math.random() < .6 ? q.det : F.faisca, adit: Math.max(.25, q.brilha), puxa: { x: 0, y: Y + .08, z: 0 }, gira: 5 }); }
     if (op > .3 && chance(.9)) { const y = Math.random() * topo; g.p.solta({ x: 0, y: Y + y * MEIO, z: 0, n: 2, esp: .16 * larg, vel: .25, sobe: 1.6, tam: .1, vida: .45, cor: [q.cor, q.luz], frame: q.det, adit: Math.max(.2, q.brilha), gira: 5 }); }
     if (chance(.35 + forca * .3)) g.p.solta({ x: 0, y: Y + rnd(-.8, 1.6), z: 0, esp: 2.6, sobe: .3 + forca * .8, tam: rnd(.03, .09), fim: .8, vida: 2, cor: [q.cor, q.luz], frame: Math.random() < .4 ? q.det : F.bola, adit: Math.max(.3, q.brilha), alfa: .7, gira: 1, freia: .1 });
-    if (t > T.junta && t < T.estouro && chance(.9)) g.juntar(this.pos.x, this.pos.y, this.pos.z, this.id, 2, 1.1); if (t > T.nome - .3 && !this.rapido && chance(.7)) { const a = Math.random() * TAU, r = rnd(.5, .66); g.p.solta({ x: C(a) * r, y: Y + .05, z: S(a) * r, sobe: 1.5, tam: .14, vida: .9, cor: [q.cor, q.luz], frame: q.det, adit: Math.max(.12, q.brilha), gira: 4, freia: .5 }); }
+    if (t > T.junta && t < T.estouro && chance(.9)) g.juntar(this.pos.x, this.pos.y, this.pos.z, this.id, 2, 1.1); if (t > T.nome - .3 && !this.rapido && this.sm === 1 && chance(.7)) { const a = Math.random() * TAU, r = rnd(.5, .66); g.p.solta({ x: C(a) * r, y: Y + .05, z: S(a) * r, sobe: 1.5, tam: .14, vida: .9, cor: [q.cor, q.luz], frame: q.det, adit: Math.max(.12, q.brilha), gira: 4, freia: .5 }); }
   }
   // ---------- câmera: planos [início, fim, de{}, até{}] (az = volta, el = altura do olhar, d = distância, y = para onde olha, x = para o lado) ----------
-  #camera(t, dt, elo = false) {
-    const B = MEIO, L = elo ? PLANOS_ELO(B) : PLANOS(B); let p = L[0]; for (const x of L) if (t >= x[0]) p = x; const k0 = vai(p[0], p[1], t), k = p[4] === 'reto' ? k0 : M.smoothstep(k0, 0, 1), v = n => M.lerp(p[2][n] ?? 0, p[3][n] ?? p[2][n] ?? 0, k); let c5 = [v('az'), v('el'), v('d'), v('y'), v('x')];
+  #camera(t, dt, elo = false, planos = null) {
+    const B = MEIO, L = planos || (elo ? PLANOS_ELO(B) : PLANOS(B)); let p = L[0]; for (const x of L) if (t >= x[0]) p = x; const k0 = vai(p[0], p[1], t), k = p[4] === 'reto' ? k0 : M.smoothstep(k0, 0, 1), v = n => M.lerp(p[2][n] ?? 0, p[3][n] ?? p[2][n] ?? 0, k); let c5 = [v('az'), v('el'), v('d'), v('y'), v('x')];
     if (elo && this.n % 2) c5[0] *= -1; if (this.camM > 0) { this.camM = Math.max(0, this.camM - dt / .55); if (this.camA) { const m = 1 - M.smootherstep(this.camM, 0, 1), a = this.camA; c5 = c5.map((x, i) => { let y = a[i]; if (!i) y = x + Math.atan2(S(y - x), C(y - x)); return M.lerp(y, x, m); }); } } this.camU = c5;
-    const [az, el, d0, y0, lx] = c5; this.az = az; const estreito = Math.max(1, 1.5 / this.cam.aspect), d = d0 * estreito, ty = Y + y0 + (this.elos && !elo ? .035 * liso(10, 11, t) : 0);
+    const [az, el, d0, y0, lx] = c5; this.az = az; const estreito = Math.max(1, 1.5 / this.cam.aspect), d = d0 * estreito, ty = Y + y0 + (this.elos && !elo ? .035 * (planos ? 0 : liso(10, 11, t)) : 0);
     this.trauma = Math.max(0, this.trauma - dt * 1.7); const tr = Math.min(1, this.trauma) ** 2 * .035 * Math.min(1, d / 1.6), sx = S(t * 71) * tr + S(t * 113 + 1) * tr * .5, sy = S(t * 83 + 2) * tr + S(t * 127) * tr * .5, c = this.cam;
     this.alvo.set(C(az) * lx + sx * .5, ty + sy, -S(az) * lx); c.position.set(this.alvo.x + S(az) * C(el) * d + C(az) * sx, ty + S(el) * d + sy, this.alvo.z + C(az) * C(el) * d - S(az) * sx); this.olho.copy(c.position); if (this.W !== 1) { const m = q => { q.x *= this.W; q.z *= this.W; q.y = Y + (q.y - Y) * this.W; }; m(c.position); m(this.alvo); } c.lookAt(this.alvo); c.updateMatrixWorld(); this.uf.uOlho.value.copy(this.alvo).sub(c.position).normalize();
   }

@@ -19,7 +19,7 @@ const JEITO = {
   sonho: { e: [0x7a3fe0, 0xffdf8a], j: .45, adit: .4, nasce: false, disco: -1 }, medo: { e: [0x5a1fc8, 0xc6ff3a], j: .9, adit: .3, nasce: true, disco: -1 }, raiva: { e: [0xd0200c, 0xffa03a], j: 1, adit: .45, nasce: true, disco: 1, brota: 'pico' }, pesadelo: { e: [0x1238a8, 0xff3fae], j: .8, adit: .2, nasce: true, disco: -1 },
   mentira: { e: [0x2a9fd0, 0xffc8e6], j: .25, adit: .4, nasce: true, disco: -1, brota: 'gelo' },
 };
-const TAM = { filhote: .8, super: 1, suprema: 1.22, ultra: 1.5 }, DE_PE = new Set(['esperanca', 'alegria']), CAPE = { corte: 14, roda: 10, coroa: 10, pilar: 26, funil: 5, bolha: 3, plano: 72, mare: 3, chao: 14, fita: 8 };
+const TAM = { filhote: .8, super: 1, suprema: 1.22, ultra: 1.5, lendaria: 1.68 }, DE_PE = new Set(['esperanca', 'alegria']), CAPE = { corte: 14, roda: 10, coroa: 10, pilar: 26, funil: 5, bolha: 3, plano: 72, mare: 3, chao: 14, fita: 8 };
 const O = new THREE.Object3D(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), EY = new THREE.Vector3(0, 1, 0), EX = new THREE.Vector3(1, 0, 0), EZ = new THREE.Vector3(0, 0, 1), V1 = new THREE.Vector3(), COR = new THREE.Color(), cor = {};
 const linear = h => cor[h] ??= new THREE.Color(h);
 
